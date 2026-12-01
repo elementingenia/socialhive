@@ -4,7 +4,7 @@ import {
   isSwapLive, canUseSwap, isValidListingCap, isExpired, isListingActive, countActive, capReached,
   expiryReminderDue, isConversationClosed, canStartConversation, canReadConversation, otherPartyId,
   isUnreadFor, priceLabel, statusLabel, contactButtonLabel, validateListing, validateMessage,
-  needsPrivacyAck, swapName, filterListings, expiryFrom, daysListedLabel, goneNotification, sydneyShortDate, expiringNotification,
+  needsPrivacyAck, swapName, filterListings, expiryFrom, daysListedLabel, goneAnswerLabel, needsStillAvailableCheck, STATUS_BUTTONS, goneNotification, sydneyShortDate, expiringNotification,
   newListingMessage, CATEGORIES, EXPIRY_DAYS, MAX_TITLE, MAX_MESSAGE,
 } from '../../lib/swap.js'
 
@@ -83,7 +83,7 @@ ok(priceLabel({ type: 'sale', price_dollars: 1500 }) === '$1,500', 'price with t
 ok(priceLabel({ type: 'sale', price_dollars: 0 }) === '$0', 'price $0')
 ok(priceLabel({ type: 'sale', price_is_offers: true }) === 'Offers', 'offers')
 ok(priceLabel({ type: 'free' }) === 'Free' && priceLabel({ type: 'wanted' }) === 'Wanted', 'free / wanted')
-ok(statusLabel('sale', 'gone') === 'Gone' && statusLabel('wanted', 'gone') === 'Found', 'gone vs found')
+ok(statusLabel('sale', 'gone') === 'Sold' && statusLabel('free', 'gone') === 'Given away' && statusLabel('wanted', 'gone') === 'Found', 'gone wording by type')
 ok(statusLabel('sale', 'reserved') === 'Reserved' && statusLabel('free', 'available') === 'Available', 'other statuses')
 ok(contactButtonLabel('wanted') === 'I have one' && contactButtonLabel('sale') === 'Message seller', 'contact button')
 
@@ -177,8 +177,23 @@ ok(CATEGORIES.slice(0, -1).every((c, i, a) => i === 0 || a[i - 1].localeCompare(
   ok(sydneyShortDate('2026-10-10T13:30:00Z') === 'Sun 11 Oct', 'short date uses Sydney day, not UTC')
   ok(sydneyShortDate(null) === '', 'short date blank for null')
   const msg = expiringNotification({ title: 'Lamp', expires_at: '2026-10-11T13:30:00Z' })
-  ok(msg.includes('comes down on Mon 12 Oct') && !msg.includes('3 days'), 'expiry reminder names the Sydney date')
+  ok(msg.includes('still available') && msg.includes('comes down on Mon 12 Oct') && !msg.includes('3 days'), 'expiry reminder names the Sydney date')
   ok(expiringNotification({ title: 'Lamp' }).includes('comes down soon'), 'expiry reminder without date')
+}
+
+// Still-available question (Iain 2026-12-01)
+{
+  const now = new Date('2026-12-01T00:00:00Z')
+  const day = 86400000
+  const at = d => new Date(now.getTime() + d * day).toISOString()
+  ok(needsStillAvailableCheck({ status: 'available', expires_at: at(2) }, now), 'asks in last 3 days')
+  ok(!needsStillAvailableCheck({ status: 'available', expires_at: at(10) }, now), 'not asked early')
+  ok(needsStillAvailableCheck({ status: 'reserved', expires_at: at(-5) }, now), 'asks after it came down unmarked')
+  ok(!needsStillAvailableCheck({ status: 'available', expires_at: at(-31) }, now), 'stops asking after 30 days down')
+  ok(!needsStillAvailableCheck({ status: 'gone', expires_at: at(1) }, now), 'never asks once marked')
+  ok(!needsStillAvailableCheck({ status: 'available', hidden_at: at(-1), expires_at: at(1) }, now), 'never asks when hidden')
+  ok(goneAnswerLabel('sale') === "No, it's sold" && goneAnswerLabel('free') === "No, it's been given away" && goneAnswerLabel('wanted') === 'No, I found one', 'no-answer wording')
+  ok(STATUS_BUTTONS.join() === 'available,reserved,gone', 'status buttons order')
 }
 
 console.log(`swap: ${pass} passed, ${fail} failed`)

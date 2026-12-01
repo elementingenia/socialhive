@@ -1635,7 +1635,7 @@ export default function AdminGuidePage() {
             <Subsection id="sub-swap-cap" title="The listing cap">
               <Step>
                 <strong>Active listings per resident</strong> sets how many listings each resident can have showing at once
-                (starts at 2, between 1 and 20). Available and Reserved count; Gone, expired and hidden ones don&apos;t.
+                (starts at 2, between 1 and 20). Available and Reserved count; Sold, Given away, Found, expired and hidden ones don&apos;t.
                 Listings come down by themselves after 30 days; the seller is reminded 3 days before and can tap Keep it listed.
               </Step>
             </Subsection>

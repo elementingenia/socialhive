@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { authedFetch } from "@/lib/getAuthToken"
-import { SWAP, StatusPill, inputStyle, primaryButton, usePrivacyAck } from "@/components/SwapUI"
-import { priceLabel, statusLabel, MAX_MESSAGE, CONVERSATION_CLOSE_DAYS } from "@/lib/swap"
+import { SWAP, StatusPill, StatusButtons, inputStyle, primaryButton, usePrivacyAck } from "@/components/SwapUI"
+import { priceLabel, MAX_MESSAGE, CONVERSATION_CLOSE_DAYS } from "@/lib/swap"
 
 // One Swap & Sell conversation. The seller gets the status buttons here as
 // a shortcut (the main place is My Listings). Either person can report it,
@@ -123,18 +123,8 @@ export default function SwapThreadPage({ params }) {
       )}
 
       {isSeller && listing && !c.closed && !listing.hidden && (
-        <div role="group" aria-label="Listing status" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: "0.75rem" }}>
-          {["available", "reserved", "gone"].map(s => {
-            const current = listing.status === s
-            return (
-              <button key={s} type="button" disabled={busy || current} onClick={() => setStatus(s)} aria-pressed={current} style={{
-                flex: "1 1 0", minWidth: 90, padding: "0.55rem 0.4rem", borderRadius: 10, fontFamily: "inherit",
-                fontSize: "0.88rem", fontWeight: 700, cursor: current ? "default" : "pointer",
-                border: `1px solid ${current ? SWAP : "var(--border)"}`,
-                background: current ? SWAP : "var(--surface)", color: current ? "#fff" : "var(--text)",
-              }}>{statusLabel(listing.type, s)}</button>
-            )
-          })}
+        <div style={{ marginBottom: "0.75rem" }}>
+          <StatusButtons listing={listing} busy={busy} onPick={setStatus} />
         </div>
       )}
 

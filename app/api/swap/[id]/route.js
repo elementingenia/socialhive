@@ -72,7 +72,7 @@ export async function PATCH(req, { params }) {
     const { data: own } = await supa.from("swap_listings").select("id, status, hidden_at, expires_at").eq("member_id", member.id)
     const others = (own || []).filter(l => l.id !== listing.id)
     if (capReached(countActive(others, now), settings.cap)) {
-      return `You can have ${settings.cap} active listing${settings.cap === 1 ? "" : "s"} at a time. Mark another as Gone first.`
+      return `You can have ${settings.cap} active listing${settings.cap === 1 ? "" : "s"} at a time. Mark another as Sold or Given away first.`
     }
     return null
   }

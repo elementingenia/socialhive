@@ -2,13 +2,16 @@
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { authedFetch } from "@/lib/getAuthToken"
-import { ListingCard, ListingForm, primaryButton, SWAP } from "@/components/SwapUI"
-import { isListingActive, isExpired, statusLabel, capReached, sydneyShortDate } from "@/lib/swap"
+import { ListingCard, ListingForm, StatusButtons, primaryButton, SWAP } from "@/components/SwapUI"
+import {
+  isListingActive, isExpired, capReached, sydneyShortDate, needsStillAvailableCheck, goneAnswerLabel,
+} from "@/lib/swap"
 
-// Swap & Sell -- My Listings. Status is changed HERE (Scope_Answered 3.3,
-// answering Iain's "what if there's no conversation?"): a deal done at the
-// letterbox is closed off with one tap, no conversation needed.
-const STATUS_BUTTONS = ["available", "reserved", "gone"]
+// Swap & Sell -- My Listings. Status is changed here, on the listing sheet
+// and in a conversation (Scope_Answered 3.3; Iain 2026-12-01: sellers must
+// be able to close a listing off wherever they are). A listing about to come
+// down, or that came down unmarked, gets a "Still available?" question at
+// the top -- that's where the expiry reminder lands.
 
 export default function SwapMinePage() {
   const router = useRouter()
@@ -42,6 +45,7 @@ export default function SwapMinePage() {
   const me = data?.me
   const listings = data?.listings || []
   const atCap = me ? capReached(me.activeCount, me.cap) : false
+  const toCheck = listings.filter(l => needsStillAvailableCheck(l))
 
   return (
     <div style={{ padding: "1rem 1rem 6rem", maxWidth: 680, margin: "0 auto" }}>
@@ -54,6 +58,33 @@ export default function SwapMinePage() {
         <button type="button" onClick={() => setCreating(true)} style={{ ...primaryButton(false), marginBottom: "1rem" }}>+ List something</button>
       )}
       {me?.blocked && <div style={{ fontSize: "0.88rem", color: "var(--text-dim)", marginBottom: "1rem" }}>An admin has paused your listings in Swap & Sell.</div>}
+
+      {toCheck.map(l => {
+        const expired = isExpired(l)
+        return (
+          <div key={`check-${l.id}`} style={{
+            border: `2px solid ${SWAP}`, borderRadius: 14, padding: "0.85rem", marginBottom: "0.9rem", background: "var(--surface)",
+          }}>
+            <div style={{ fontWeight: 800, fontSize: "1rem", marginBottom: 4 }}>
+              Is &ldquo;{l.title}&rdquo; still available?
+            </div>
+            <div style={{ fontSize: "0.85rem", color: "var(--text-dim)", marginBottom: 10 }}>
+              {expired ? "It has come down from Swap & Sell." : `It comes down on ${sydneyShortDate(l.expires_at)}.`}
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" disabled={busyId === l.id} onClick={() => patch(l, { keep_listed: true })}
+                style={{ ...primaryButton(busyId === l.id), flex: "1 1 160px", width: "auto" }}>
+                {expired ? "Yes, list it again" : "Yes, keep it listed"}
+              </button>
+              <button type="button" disabled={busyId === l.id} onClick={() => patch(l, { status: "gone" })} style={{
+                flex: "1 1 160px", padding: "0.8rem", borderRadius: 12, border: `1px solid ${SWAP}`, background: "var(--surface)",
+                color: SWAP, fontWeight: 700, fontFamily: "inherit", fontSize: "0.95rem", cursor: "pointer",
+              }}>{goneAnswerLabel(l.type)}</button>
+            </div>
+            {rowError[l.id] && <div role="alert" style={{ color: "var(--danger)", fontSize: "0.85rem", marginTop: 6 }}>{rowError[l.id]}</div>}
+          </div>
+        )
+      })}
 
       {data === null ? (
         <div style={{ display: "flex", justifyContent: "center", padding: "2rem" }}><div className="spinner" /></div>
@@ -77,21 +108,7 @@ export default function SwapMinePage() {
                     {expired ? "Expired — no longer showing." : l.status === "gone" ? "No longer showing." : `Showing until ${sydneyShortDate(l.expires_at)}.`}
                     {l.enquiry_count ? ` ${l.enquiry_count} ${l.enquiry_count === 1 ? "person has" : "people have"} messaged you.` : ""}
                   </div>
-                  <div role="group" aria-label="Status" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {STATUS_BUTTONS.map(s => {
-                      const current = l.status === s
-                      return (
-                        <button key={s} type="button" disabled={busyId === l.id || current}
-                          onClick={() => patch(l, { status: s })} aria-pressed={current}
-                          style={{
-                            flex: "1 1 0", minWidth: 90, padding: "0.6rem 0.4rem", borderRadius: 10, fontFamily: "inherit",
-                            fontSize: "0.88rem", fontWeight: 700, cursor: current ? "default" : "pointer",
-                            border: `1px solid ${current ? SWAP : "var(--border)"}`,
-                            background: current ? SWAP : "var(--surface)", color: current ? "#fff" : "var(--text)",
-                          }}>{statusLabel(l.type, s)}</button>
-                      )
-                    })}
-                  </div>
+                  <StatusButtons listing={l} busy={busyId === l.id} onPick={st => patch(l, { status: st })} />
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                     {l.status !== "gone" && (expired || daysLeft <= 7) && (
                       <button type="button" disabled={busyId === l.id} onClick={() => patch(l, { keep_listed: true })} style={{

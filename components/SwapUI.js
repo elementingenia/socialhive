@@ -10,7 +10,7 @@ import { Sheet } from "@/components/Sheet"
 import {
   TYPES, TYPE_LABELS, CATEGORIES, CONDITIONS, CONDITION_LABELS, MAX_PHOTOS, MAX_TITLE,
   MAX_DESCRIPTION, MAX_MESSAGE, NOT_ALLOWED_TEXT, PRIVACY_NOTE, priceLabel, statusLabel,
-  contactButtonLabel, daysListedLabel,
+  contactButtonLabel, daysListedLabel, STATUS_BUTTONS,
 } from "@/lib/swap"
 
 export const SWAP = "var(--swap)"
@@ -38,6 +38,30 @@ export function StatusPill({ type, status }) {
       background: gone ? "var(--border)" : "var(--amber-light)", color: gone ? "var(--text-dim)" : "var(--text)",
       whiteSpace: "nowrap",
     }}>{statusLabel(type, status)}</span>
+  )
+}
+
+/**
+ * The seller's status buttons: Available / Reserved / Sold (Given away, Found).
+ * One component for My Listings, the listing sheet and the conversation page.
+ */
+export function StatusButtons({ listing, busy, onPick }) {
+  return (
+    <div role="group" aria-label="Listing status" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      {STATUS_BUTTONS.map(s => {
+        const current = listing.status === s
+        return (
+          <button key={s} type="button" disabled={busy || current}
+            onClick={() => onPick(s)} aria-pressed={current}
+            style={{
+              flex: "1 1 0", minWidth: 90, padding: "0.6rem 0.4rem", borderRadius: 10, fontFamily: "inherit",
+              fontSize: "0.88rem", fontWeight: 700, cursor: current ? "default" : "pointer",
+              border: `1px solid ${current ? SWAP : "var(--border)"}`,
+              background: current ? SWAP : "var(--surface)", color: current ? "#fff" : "var(--text)",
+            }}>{statusLabel(listing.type, s)}</button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -116,7 +140,10 @@ export function usePrivacyAck() {
 }
 
 // ── Listing detail sheet ────────────────────────────────────────────────────
-export function ListingSheet({ listing, me, onClose, onChanged }) {
+export function ListingSheet({ listing: initialListing, me, onClose, onChanged }) {
+  // Local copy so the seller's status change shows at once, even though Browse
+  // drops a Sold listing from its own list on reload.
+  const [listing, setListing] = useState(initialListing)
   const router = useRouter()
   const { ensure, Modal } = usePrivacyAck()
   const [photoIdx, setPhotoIdx] = useState(0)
@@ -160,6 +187,21 @@ export function ListingSheet({ listing, me, onClose, onChanged }) {
     setBusy(false)
     if (!res?.ok) { setError("Couldn't send the report — please try again."); return }
     setReporting(false); setReason(""); setNotice("Thanks — an admin will take a look.")
+  }
+
+  async function setStatus(status) {
+    setBusy(true); setError(""); setNotice("")
+    const res = await authedFetch(`/api/swap/${listing.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+    }).catch(() => null)
+    const json = res ? await res.json().catch(() => ({})) : {}
+    setBusy(false)
+    if (!res?.ok) { setError(json.error || "Couldn't save — please try again."); return }
+    setListing(l => ({ ...l, ...(json.listing || {}), status }))
+    setNotice(status === "gone"
+      ? `Marked ${statusLabel(listing.type, status)} — it's no longer showing.`
+      : `Marked ${statusLabel(listing.type, status)}.`)
+    onChanged?.()
   }
 
   async function setHidden(hidden) {
@@ -208,12 +250,17 @@ export function ListingSheet({ listing, me, onClose, onChanged }) {
 
         {listing.is_mine && (
           <>
-            <button type="button" onClick={() => setEditing(true)} style={primaryButton(false)}>
+            {!listing.hidden_at && (
+              <>
+                <div style={{ fontSize: "0.85rem", fontWeight: 700, marginBottom: 6 }}>Is it still available?</div>
+                <div style={{ marginBottom: "0.75rem" }}>
+                  <StatusButtons listing={listing} busy={busy} onPick={setStatus} />
+                </div>
+              </>
+            )}
+            <button type="button" onClick={() => setEditing(true)} style={{ ...primaryButton(false), marginBottom: "0.5rem" }}>
               Edit listing
             </button>
-            <div style={{ fontSize: "0.85rem", color: "var(--text-dim)", marginTop: 8, marginBottom: "1rem" }}>
-              Mark it Reserved or Gone from <strong style={{ color: "var(--text)" }}>My Listings</strong>.
-            </div>
           </>
         )}
 
