@@ -91,7 +91,7 @@ export async function POST(req) {
   const { data: own } = await supa.from("swap_listings").select("status, hidden_at, expires_at").eq("member_id", member.id)
   if (capReached(countActive(own, now), settings.cap)) {
     return NextResponse.json({
-      error: `You can have ${settings.cap} active listing${settings.cap === 1 ? "" : "s"} at a time. Mark one as Gone first.`,
+      error: `You can have ${settings.cap} active listing${settings.cap === 1 ? "" : "s"} at a time. Mark one as Sold or Given away first.`,
     }, { status: 409 })
   }
 

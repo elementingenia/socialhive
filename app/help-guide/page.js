@@ -191,7 +191,7 @@ const RAW_SECTIONS = [
       { title: "Browsing and joining",               id: "sub-swap-browse" },
       { title: "Listing something",                  id: "sub-swap-list" },
       { title: "Messaging about a listing",          id: "sub-swap-messages" },
-      { title: "My Listings — editing, Reserved, Gone and keeping it listed", id: "sub-swap-mine" },
+      { title: "My Listings — editing, Reserved, Sold and keeping it listed", id: "sub-swap-mine" },
       { title: "Your name, reporting, and payment",  id: "sub-swap-safety" },
     ],
   },
@@ -2465,7 +2465,7 @@ export default function HelpGuidePage() {
               </Step>
               <Step>
                 You can have a limited number of listings showing at once (set by the admins). Mark one as
-                <strong> Gone</strong> to make room for another. Your house number is never shown on a listing.
+                <strong> Sold</strong> or <strong>Given away</strong> to make room for another. Your house number is never shown on a listing.
               </Step>
             </Subsection>
             <Subsection id="sub-swap-messages" title="Messaging about a listing">
@@ -2478,21 +2478,24 @@ export default function HelpGuidePage() {
                 When someone replies you get a notification. All your conversations are under <strong>Messages</strong> at the
                 bottom of the screen; unread ones are marked. Arrange collection between yourselves in the conversation.
               </Step>
-              <Step>A conversation closes 14 days after its listing is marked Gone or comes down.</Step>
+              <Step>A conversation closes 14 days after its listing is marked Sold, Given away or Found, or comes down.</Step>
             </Subsection>
-            <Subsection id="sub-swap-mine" title="My Listings — editing, Reserved, Gone and keeping it listed">
+            <Subsection id="sub-swap-mine" title="My Listings — editing, Reserved, Sold and keeping it listed">
               <Step>
-                Tap <strong>My Listings</strong> at the bottom of the screen. Each listing has three buttons:
-                <strong> Available</strong>, <strong>Reserved</strong> and <strong>Gone</strong> (<strong>Found</strong> on a Wanted post).
-                You don&apos;t need a conversation to change it — if you sold it to a neighbour over the fence, just tap Gone.
+                Open your own listing, or tap <strong>My Listings</strong> at the bottom of the screen. Each listing has three buttons:
+                <strong> Available</strong>, <strong>Reserved</strong> and <strong>Sold</strong> (<strong>Given away</strong> on a free item,
+                <strong> Found</strong> on a Wanted post). You don&apos;t need a conversation to change it — if you sold it to a neighbour
+                over the fence, just tap Sold. Once it&apos;s marked, it comes off Swap &amp; Sell.
               </Step>
               <Step>
-                When you tap Gone, anyone who messaged you about it is told it&apos;s no longer available. Reserved tells nobody;
+                When you mark it Sold, Given away or Found, anyone who messaged you about it is told it&apos;s no longer available. Reserved tells nobody;
                 the listing stays up with a Reserved label.
               </Step>
               <Step>
-                Listings come down after 30 days — My Listings shows the date. A few days before, you get a reminder with the date; tap <strong>Keep it listed</strong> in
-                My Listings for another 30 days.
+                Listings come down after 30 days — My Listings shows the date. A few days before, you get a notification asking
+                whether it&apos;s still available. Tap it and answer at the top of My Listings: <strong>Yes, keep it listed</strong> for
+                another 30 days, or <strong>No</strong> to mark it Sold, Given away or Found. A listing that came down without an answer
+                asks the same question, so you can close it off or list it again.
               </Step>
               <Step>
                 To change the title, price, description or photos, tap <strong>Edit listing</strong> — it&apos;s on each listing

@@ -65,7 +65,7 @@ export default function SwapBrowsePage() {
         <div style={{ fontSize: "0.88rem", color: "var(--text-dim)", marginBottom: "0.9rem" }}>An admin has paused your listings in Swap & Sell.</div>
       ) : atCap ? (
         <div style={{ fontSize: "0.88rem", color: "var(--text-dim)", marginBottom: "0.9rem" }}>
-          You have {me.activeCount} active listing{me.activeCount === 1 ? "" : "s"} — the most allowed at once. Mark one as Gone in{" "}
+          You have {me.activeCount} active listing{me.activeCount === 1 ? "" : "s"} — the most allowed at once. Mark one as Sold or Given away in{" "}
           <button type="button" onClick={() => router.push("/swap/mine")} style={{ background: "none", border: "none", padding: 0, color: SWAP, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textDecoration: "underline" }}>My Listings</button> to add another.
         </div>
       ) : (
@@ -117,7 +117,7 @@ export default function SwapBrowsePage() {
 
       <div style={{ fontSize: "0.8rem", color: "var(--text-dim)", textAlign: "center", marginTop: "1.5rem" }}>{PAYMENT_FOOTER}</div>
 
-      {open && <ListingSheet listing={open} me={me} onClose={() => setOpen(null)} onChanged={load} />}
+      {open && <ListingSheet key={open.id} listing={open} me={me} onClose={() => setOpen(null)} onChanged={load} />}
       {creating && <ListingForm me={me} onClose={() => { setCreating(false); load() }} onSaved={load} />}
     </div>
   )

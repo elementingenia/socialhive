@@ -105,7 +105,7 @@ function ListingCap() {
     <div style={card}>
       <div style={{ fontWeight: 700, marginBottom: "0.4rem" }}>Active listings per resident</div>
       <p style={{ color: "var(--text-dim)", fontSize: "0.85rem", margin: "0 0 0.75rem" }}>
-        The most each resident can have showing at once. Reserved listings count; Gone and expired ones don&apos;t.
+        The most each resident can have showing at once. Reserved listings count; Sold, Given away, Found and expired ones don&apos;t.
       </p>
       {settings === null ? <div style={{ color: "var(--text-dim)", fontSize: "0.85rem" }}>Loading…</div> : (
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
