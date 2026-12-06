@@ -107,6 +107,7 @@ export default function QuestionsPage() {
 }
 
 function Thread({ id, onBack }) {
+  const { refreshQuestionCount } = useUI()
   const [data, setData]   = useState(null)
   const [reply, setReply] = useState("")
   const [busy, setBusy]   = useState(false)
@@ -120,7 +121,11 @@ function Thread({ id, onBack }) {
     const res = await authedFetch(`/api/questions/${id}`)
     if (res.ok) setData(await res.json())
     else setData({ error: true })
-  }, [id])
+    // Opening a thread marks an answer seen, and replying / finalising
+    // changes what needs attention -- update the header badge straight away
+    // rather than waiting for Back or the 5-minute poll (BUG, 2026-12-06).
+    refreshQuestionCount()
+  }, [id, refreshQuestionCount])
   useEffect(() => { load() }, [load])
 
   async function send() {
