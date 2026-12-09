@@ -132,6 +132,7 @@ const RAW_SECTIONS = [
       { title: "Why this tile exists", id: "sub-occ-why" },
       { title: "Turning a hub on or off", id: "sub-occ-toggle" },
       { title: "Show Time: residents add showings", id: "sub-occ-showtime" },
+      { title: "Transport Needs — switch and helpers", id: "sub-occ-transport" },
     ],
   },
   {
@@ -1389,6 +1390,26 @@ export default function AdminGuidePage() {
                 creator chose to tell. Owners and admins can edit or cancel any showing; a showing&apos;s
                 coordinators can edit or cancel their own, and add more coordinators. A coordinator
                 who isn&apos;t an admin or Owner can&apos;t leave a showing with no coordinator.
+              </Step>
+            </Subsection>
+            <Subsection id="sub-occ-transport" title="Transport Needs — switch and helpers (added 2026-12-10)">
+              <Step>
+                <strong>The switch</strong> is in Admin → <strong>Occasional Activities</strong> →{" "}
+                <strong>Transport Needs</strong>: <strong>Off</strong> (hidden from everyone),{" "}
+                <strong>Admins</strong> (only admins see the Home tile and pages — for a trial) or{" "}
+                <strong>Everyone</strong>. It starts Off. While it&apos;s on Admins, only admin helpers are told about
+                requests, and &quot;send to everyone&quot; only reaches admins.
+              </Step>
+              <Step>
+                <strong>Helpers</strong> join on the Transport Needs page with <strong>Happy to drive sometimes</strong>.
+                Residents only see how many helpers there are; admins can tap the member count next to that button to
+                see who. Helpers can pause their alerts until a date.
+              </Step>
+              <Step>
+                Requests, offers and contact details are only visible to the people in the trip — the requester and the
+                driver they accepted see each other&apos;s phone and email, even if either is Private. Admins don&apos;t
+                get a list of everyone&apos;s trips. Trips close on their own the day after; the automatic
+                &quot;send to everyone&quot; runs whenever someone opens the app and once a day.
               </Step>
             </Subsection>
           </Section>

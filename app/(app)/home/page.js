@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase"
 import { authedFetch } from "@/lib/getAuthToken"
 import { sydneyTodayStr, isEventPast } from "@/lib/date"
 import { useUser } from "@/lib/UserContext"
-import { MoviesIcon, SocialIcon, BookClubIcon, BarIcon, InfoIcon, ClubsIcon, SpaceIcon, VotingIcon, SpecialEventsIcon, CommitteeIcon, SurveysIcon, HappeningsNewsIcon, MyStuffIcon } from "@/components/NavIcons"
+import { MoviesIcon, SocialIcon, BookClubIcon, BarIcon, InfoIcon, ClubsIcon, SpaceIcon, VotingIcon, SpecialEventsIcon, CommitteeIcon, SurveysIcon, HappeningsNewsIcon, MyStuffIcon, CarIcon } from "@/components/NavIcons"
 import HeartButton from "@/components/HeartButton"
 import { BAR_ENABLED, SPACE_BOOKINGS_ENABLED } from "@/lib/features"
 import { isHtmlContent } from "@/lib/richText"
@@ -262,6 +262,42 @@ function SpecialEventsTile({ enabled }) {
         <div>
           <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>Special Events</div>
           <div style={{ fontSize: "0.75rem", color: "var(--text-dim)" }}>{label()}</div>
+        </div>
+      </div>
+      <span style={{ color: "var(--text-dim)", fontSize: "1.1rem" }}>›</span>
+    </div>
+  )
+}
+
+// Transport Needs (migration 150, Iain 2026-12-10). Same full-width pill
+// as the tiles above. Renders nothing unless the switch lets this resident
+// use it (Off / Admins / Everyone, Admin › Occasional Activities).
+function TransportTile() {
+  const router = useRouter()
+  const [info, setInfo] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    authedFetch("/api/transport?view=summary").then(r => r.ok ? r.json() : null)
+      .then(d => { if (!cancelled) setInfo(d) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  if (!info?.canUse) return null
+  const n = info.openCount || 0
+  return (
+    <div onClick={() => router.push("/transport")} style={{
+      background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "14px",
+      padding: "1rem 1.25rem", cursor: "pointer", display: "flex",
+      alignItems: "center", justifyContent: "space-between", marginTop: "0.5rem", marginBottom: "0.75rem",
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+        <span style={{ color: "var(--transport)", lineHeight: 0, display: "flex", alignItems: "center" }}><CarIcon size={40} /></span>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>Transport Needs</div>
+          <div style={{ fontSize: "0.75rem", color: "var(--text-dim)" }}>
+            {n === 0 ? "Need a lift? Ask here" : n === 1 ? "1 neighbour needs a lift" : `${n} neighbours need a lift`}
+          </div>
         </div>
       </div>
       <span style={{ color: "var(--text-dim)", fontSize: "1.1rem" }}>›</span>
@@ -576,6 +612,7 @@ export default function HomePage() {
           <SpecialEventsTile enabled={!!hubs?.special?.enabled} />
           <CommitteeTile enabled={!!hubs?.committee?.enabled} />
           <SurveysTile enabled={!!hubs?.surveys?.enabled} />
+          <TransportTile />
 
           {/* Sub notices */}
           {subTexts.map((t, i) => <SubNoticeCard key={i} text={t} />)}

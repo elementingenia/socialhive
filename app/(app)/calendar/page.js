@@ -1,5 +1,6 @@
 "use client"
 import { useState, useEffect, useCallback, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { authedFetch } from "@/lib/getAuthToken"
 import CalendarView from "@/components/CalendarView"
 import EventSlideOut from "@/components/EventSlideOut"
@@ -19,6 +20,7 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
   const loadRef = useRef(0)
+  const router = useRouter()
 
   const loadEvents = useCallback(async () => {
     const tag = ++loadRef.current
@@ -28,10 +30,17 @@ export default function CalendarPage() {
       const from = sydneyTodayStr()
       const to = sydneyDateStrPlusDays(90)
 
-      const res = await authedFetch(`/api/events?from=${from}&to=${to}`)
+      // Transport Needs (2026-12-10): the viewer's own accepted trips sit
+      // alongside the events, shown with their own look. Best-effort -- if
+      // the feature is off or the call fails, the calendar still loads.
+      const [res, tripsRes] = await Promise.all([
+        authedFetch(`/api/events?from=${from}&to=${to}`),
+        authedFetch(`/api/transport?view=calendar&from=${from}&to=${to}`).catch(() => null),
+      ])
       if (!res.ok) throw new Error("Failed to load events")
       const data = await res.json()
-      if (tag === loadRef.current) setEvents(data)
+      const tripData = tripsRes?.ok ? await tripsRes.json().catch(() => ({})) : {}
+      if (tag === loadRef.current) setEvents([...data, ...(tripData.trips || [])])
     } catch (err) {
       console.error(err)
     } finally {
@@ -42,6 +51,8 @@ export default function CalendarPage() {
   useEffect(() => { loadEvents() }, [loadEvents])
 
   function handleEventTap(event) {
+    // A trip opens in My Trips, not the event slide-out.
+    if (event?.is_trip) { router.push(`/transport/mine?trip=${event.trip_id}`); return }
     // Refresh the tapped event's booking data from the loaded list
     setSelected(event)
   }

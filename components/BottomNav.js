@@ -12,7 +12,7 @@ import {
   HomeIcon, MoviesIcon, CalendarIcon, SuggestionsIcon, DVDIcon,
   BookClubIcon, SocialIcon, AdminIcon, BookingsIcon, BarIcon,
   InfoIcon, DocumentsIcon, ContactsIcon, InterestsIcon, ClubsIcon, SpaceIcon, SpecialEventsIcon,
-  CommitteeIcon, SwapIcon, MessagesIcon, ListingsIcon,
+  CommitteeIcon, SwapIcon, MessagesIcon, ListingsIcon, CarIcon,
 } from "@/components/NavIcons"
 
 const HUB_CONFIG = {
@@ -105,6 +105,15 @@ const HUB_CONFIG = {
       { path: "/swap",          label: "Swap & Sell", Icon: SwapIcon },
       { path: "/swap/mine",     label: "My Listings", Icon: ListingsIcon },
       { path: "/swap/messages", label: "Messages",    Icon: MessagesIcon },
+    ],
+  },
+  // Transport Needs (2026-12-10): outstanding requests, and the resident's
+  // own requests / offers / trips.
+  transport: {
+    colour: "var(--transport)",
+    items: [
+      { path: "/transport",      label: "Transport", Icon: CarIcon },
+      { path: "/transport/mine", label: "My Trips",  Icon: BookingsIcon },
     ],
   },
 }

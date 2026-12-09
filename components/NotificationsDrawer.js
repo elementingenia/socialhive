@@ -21,6 +21,7 @@ function timeAgo(dateStr) {
 }
 
 function typeIcon(type) {
+  if (type?.startsWith("transport_")) return "🚗"
   switch (type) {
     case "waitlist_promoted": return "🎉"
     case "booking_added":     return "🙋"
@@ -76,6 +77,8 @@ function typeIcon(type) {
 }
 
 function typeColour(type) {
+  // Transport Needs (migration 150): one colour for every trip notice.
+  if (type?.startsWith("transport_")) return "var(--transport)"
   switch (type) {
     case "waitlist_promoted": return "var(--teal)"
     case "booking_added":     return "var(--teal)"
@@ -162,6 +165,10 @@ function targetForNotif(n) {
   if (n.type === "weekly_digest") return "/digest"
   // Recommend a Trade (migration 148): admin alert opens Contacts on Trades.
   if (n.type === "trade_added") return "/info/contacts?cat=trades"
+  // Transport Needs (migration 150): a request still looking for a driver
+  // opens Transport Needs; anything about a trip you're part of opens My Trips.
+  if (["transport_request_new", "transport_broadcast", "transport_reopened", "transport_not_needed"].includes(n.type)) return "/transport"
+  if (n.type?.startsWith("transport_")) return "/transport/mine"
   // New Features (migration 123): opens the PDF for the day it was sent --
   // one PDF per day, so the notification's own Sydney date identifies it.
   if (n.type === "new_features") return featureDocLink(isoToSydneyDateStr(n.created_at))

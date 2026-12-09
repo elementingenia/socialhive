@@ -20,7 +20,8 @@ import { buildContactEntries } from "@/lib/contactEntries"
 import { personKey } from "@/lib/myStuff"
 import { eventDeepLink } from "@/lib/eventNav"
 import { usePins } from "@/lib/usePins"
-import { ClubsIcon, MoviesIcon, ContactsIcon, DocumentsIcon } from "@/components/NavIcons"
+import { ClubsIcon, MoviesIcon, ContactsIcon, DocumentsIcon, CarIcon } from "@/components/NavIcons"
+import { whenLabel } from "@/lib/transport"
 
 const COLOUR = "var(--teal)"
 
@@ -73,12 +74,23 @@ export default function MyStuffPage() {
   const [people, setPeople] = useState([])
   const [documents, setDocuments] = useState([])
   const [error, setError] = useState(null)
+  // Transport Needs (2026-12-10): my requests, trips I'm helping with, and
+  // trips I'm going on. Empty (and hidden) while the feature is off for me.
+  const [trips, setTrips] = useState([])
 
   const load = useCallback(async () => {
     const res = await authedFetch("/api/my-stuff").catch(() => null)
     const d = res?.ok ? await res.json().catch(() => null) : null
     if (!d) { setError("Couldn't load My Stuff. Please try again."); setData({ pins: [], clubs: [], series: [] }); return }
     setData(d)
+
+    authedFetch("/api/transport?view=mine").then(r => r.ok ? r.json() : null).then(t => {
+      if (!t?.canUse) { setTrips([]); return }
+      const seen = new Set()
+      setTrips([...(t.requests || []), ...(t.offers || []), ...(t.travelling || [])]
+        .filter(r => r.status !== "cancelled" && !seen.has(r.id) && seen.add(r.id))
+        .sort((a, b) => `${a.trip_date} ${a.pickup_time}`.localeCompare(`${b.trip_date} ${b.pickup_time}`)))
+    }).catch(() => setTrips([]))
 
     const personKeys = new Set(d.pins.map(personKey).filter(Boolean))
     const docIds = d.pins.filter(p => p.item_type === "document").map(p => p.item_id)
@@ -128,7 +140,7 @@ export default function MyStuffPage() {
 
   const series = data?.series || []
   const clubs = data?.clubs || []
-  const nothing = data && !error && !series.length && !clubs.length && !people.length && !documents.length
+  const nothing = data && !error && !series.length && !clubs.length && !people.length && !documents.length && !trips.length
 
   const seriesLink = useMemo(() => (s) => eventDeepLink({
     hubType: s.hub_type, eventId: s.next_event_id, clubId: s.club_id, clubSlug: s.club_slug,
@@ -155,6 +167,16 @@ export default function MyStuffPage() {
               {series.map(s => (
                 <Row key={s.series_id} onClick={() => router.push(seriesLink(s))} title={s.name}
                   sub={`Next: ${fmtDate(s.next_date, s.next_time)}${s.club_name ? ` · ${s.club_name}` : ""}`} />
+              ))}
+            </Group>
+          )}
+
+          {trips.length > 0 && (
+            <Group icon={<CarIcon size={22} />} title="Transport">
+              {trips.map(r => (
+                <Row key={r.id} onClick={() => router.push(`/transport/mine?trip=${r.id}`)}
+                  title={`${r.mine ? "Lift" : r.my_offer?.assigned_legs?.length ? "Driving" : r.my_offer ? "Offered" : "Lift"}: ${r.destination_public}`}
+                  sub={[whenLabel(r), r.state_line].filter(Boolean).join(" · ")} />
               ))}
             </Group>
           )}

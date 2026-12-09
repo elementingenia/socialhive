@@ -47,6 +47,12 @@
   --swap: #4d7c0f;       /* Swap & Sell (2026-10-05) -- olive green, "reuse",
                              distinct from --teal (Show Time) and --green
                              (descoped Outings). White text on it is 5.3:1. */
+  --transport: #3730a3;  /* Transport Needs (2026-12-10) -- deep indigo,
+                             agreed by Iain. Every hue is already used by a
+                             hub or a club colour, so trips in the Calendar
+                             also get a diagonal stripe and the car icon
+                             (lib/transport.js TRANSPORT_STRIPES). White
+                             text on it is 9.9:1. */
 
   /* Contact Title/Role accent (2026-09-16) -- Iain: Title/Role and the
      admin-only real-name annotation were both var(--text-dim), so once

@@ -195,6 +195,16 @@ const RAW_SECTIONS = [
       { title: "Your name, reporting, and payment",  id: "sub-swap-safety" },
     ],
   },
+  {
+    id: "transport", num: 15, title: "Transport Needs",
+    subs: [
+      { title: "Asking for a lift",                        id: "sub-transport-ask" },
+      { title: "Offers, choosing a driver, and contact",   id: "sub-transport-accept" },
+      { title: "Offering to drive",                        id: "sub-transport-offer" },
+      { title: "Changing or cancelling a trip",            id: "sub-transport-change" },
+      { title: "Trips in your Calendar and My Stuff",      id: "sub-transport-calendar" },
+    ],
+  },
 ]
 
 // Bar section parked (feature not in scope) — see lib/features.js. Filtered
@@ -2512,6 +2522,95 @@ export default function HelpGuidePage() {
                 <strong> Report this conversation</strong>. Admins can only read a conversation once it has been reported.
               </Step>
               <Step>Element Happenings doesn&apos;t handle payments. Pay and collect between yourselves.</Step>
+            </Subsection>
+          </Section>
+
+          <Section id="transport" num={secNum("transport")} title="Transport Needs">
+            <Step>
+              Transport Needs is for when you need a lift — to the airport, a doctor, the train station or anywhere
+              else — and neighbours are happy to help. It only appears while an admin has it switched on. Open it
+              from the <strong>Transport Needs</strong> tile on Home.
+            </Step>
+            <Step>
+              This is a private arrangement between neighbours. It is not organised by Ingenia or the committee.
+            </Step>
+            <Subsection id="sub-transport-ask" title="Asking for a lift">
+              <Step>
+                Tap <strong>+ Ask for a lift</strong> and answer one question at a time: who is travelling (you, other
+                residents, or guests), any bags, anything the driver should know (a walker, a wheelchair, help getting in
+                and out), where you&apos;re going, the date and pick-up time, and whether it&apos;s one way or return.
+              </Step>
+              <Step>
+                For where you&apos;re going, write a few words everyone can see (for example &quot;Medical appointment,
+                Maitland&quot;). The exact address is optional and only the driver you accept sees it.
+              </Step>
+              <Step>
+                For a return trip, say roughly how long you&apos;ll be, or choose <strong>I&apos;ll call when I&apos;m done</strong>.
+                You can also tick <strong>I&apos;m happy to contribute to fuel</strong>.
+              </Step>
+              <Step>
+                Your request goes to neighbours who have joined as helpers. If you tick{" "}
+                <strong>If nobody has offered 24 hours before the trip, send it to everyone</strong>, it goes to every
+                resident at that point if there are still no offers. If nobody has offered after a day — or straight away
+                when the trip is less than two days off — you can also tap <strong>Send to everyone</strong> yourself.
+              </Step>
+              <Step>
+                You can ask on behalf of someone who isn&apos;t on the app — untick <strong>Me</strong> and add them.
+                You&apos;ll be the contact for the driver.
+              </Step>
+            </Subsection>
+            <Subsection id="sub-transport-accept" title="Offers, choosing a driver, and contact">
+              <Step>
+                You get a notification each time someone offers. Open your request (from the notification, or{" "}
+                <strong>My Trips</strong> in the menu at the bottom) to see the offers.
+              </Step>
+              <Step>
+                Tap <strong>Accept</strong> on the offer you want. For a return trip you can choose one driver for the
+                trip there and another for the trip back, or <strong>Accept for both</strong>.
+              </Step>
+              <Step>
+                Once you&apos;ve accepted, you and your driver can see each other&apos;s phone number and email, with{" "}
+                <strong>Call</strong>, <strong>Message</strong> and <strong>Email</strong> buttons, so you can sort out the
+                details. Anyone else who offered is told it&apos;s been sorted, with thanks.
+              </Step>
+            </Subsection>
+            <Subsection id="sub-transport-offer" title="Offering to drive">
+              <Step>
+                To hear when someone needs a lift, tap <strong>+ Happy to drive sometimes</strong> on the Transport Needs
+                page. You only ever drive when you say you can. Going away? Tap <strong>Going away? Pause alerts</strong>{" "}
+                and choose a date.
+              </Step>
+              <Step>
+                Tap a request to see the details, then <strong>I can help</strong>. For a return trip you can offer the trip
+                there, the trip back, or both. You can add a short note.
+              </Step>
+              <Step>
+                Your offer waits until they choose a driver. If they choose you, you&apos;re told and can see their phone,
+                email and where to pick them up. If you can&apos;t make it after all, open the trip and tap{" "}
+                <strong>I can&apos;t drive any more</strong> — they&apos;ll be told and the trip will need a driver again.
+              </Step>
+            </Subsection>
+            <Subsection id="sub-transport-change" title="Changing or cancelling a trip">
+              <Step>
+                Open your request and tap <strong>Edit</strong> to change it, or <strong>Cancel request</strong>. If you
+                cancel, your driver is told.
+              </Step>
+              <Step>
+                If you change the date, time or where you&apos;re going after a driver has been accepted, your driver is
+                asked whether they can still do it. Until they answer, the trip shows{" "}
+                <strong>Change waiting for driver</strong>. If they can&apos;t, that part of the trip needs a driver again.
+              </Step>
+            </Subsection>
+            <Subsection id="sub-transport-calendar" title="Trips in your Calendar and My Stuff">
+              <Step>
+                Once a driver is accepted, the trip shows in the Calendar of everyone travelling and of the driver — nobody
+                else sees it. Trips look different from everything else: indigo with stripes and a car. Use the{" "}
+                <strong>Transport</strong> pill to hide or show them.
+              </Step>
+              <Step>
+                Trips also show under <strong>Transport</strong> in My Stuff. Open a trip and tap{" "}
+                <strong>Add to my calendar</strong> to put it in your phone&apos;s own calendar.
+              </Step>
             </Subsection>
           </Section>
 

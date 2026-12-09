@@ -517,3 +517,19 @@ export function MyStuffIcon({ size = 26 }) {
     </svg>
   )
 }
+
+// Car, side view -- Transport Needs (2026-12-10). Used on every trip surface
+// (Home tile, Transport Needs, My Trips, Calendar, My Stuff) per the
+// canonical-icon rule.
+export function CarIcon({ size = 26 }) {
+  return (
+    <svg width={size} height={size} viewBox={VB} aria-hidden="true">
+      <path fillRule="evenodd" fill="currentColor"
+        d="M 20 22 C 21.5 18.5 24 17 28 17 L 44 17 C 48 17 50.5 18.5 52.5 22 L 57 31 L 61 32 C 64 32.8 66 35 66 38 L 66 46 C 66 48 64.5 49.5 62.5 49.5 L 60 49.5 C 60 44 55.5 39.5 50 39.5 C 44.5 39.5 40 44 40 49.5 L 30 49.5 C 30 44 25.5 39.5 20 39.5 C 14.5 39.5 10 44 10 49.5 L 7.5 49.5 C 5.5 49.5 4 48 4 46 L 4 38 C 4 34.5 6.5 32 10 31.5 L 15 31 Z
+           M 25 22.5 L 21.5 30.5 L 34 30.5 L 34 22.5 Z
+           M 38.5 22.5 L 38.5 30.5 L 51.5 30.5 L 47.5 22.5 Z"/>
+      <circle cx="20" cy="49.5" r="7" fill="currentColor"/>
+      <circle cx="50" cy="49.5" r="7" fill="currentColor"/>
+    </svg>
+  )
+}
