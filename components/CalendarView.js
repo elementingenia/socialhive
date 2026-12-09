@@ -2,7 +2,8 @@
 import { useState, useMemo, useRef, useEffect } from "react"
 import { HUB_COLOURS } from "@/lib/navUtils"
 import { useMyClubs } from "@/lib/useMyClubs"
-import { MoviesIcon, SocialIcon, SpaceIcon, SpecialEventsIcon } from "@/components/NavIcons"
+import { MoviesIcon, SocialIcon, SpaceIcon, SpecialEventsIcon, CarIcon } from "@/components/NavIcons"
+import { TRANSPORT_HEX, TRANSPORT_STRIPES } from "@/lib/transport"
 import ClubScopeDropdown from "@/components/ClubScopeDropdown"
 import { SPACE_BOOKINGS_ENABLED } from "@/lib/features"
 import { loadFilterPrefs, saveFilterPrefs, sortByOnState } from "@/lib/calendarFilterPrefs"
@@ -56,7 +57,7 @@ function hubKeyOf(ev) {
   return ev?.club_id ? "club" : ev?.hub_type
 }
 function hubLabel(hub_type) {
-  const labels = { movie: "Show Time", bookclub: "Book Club", social: "Social Hive", club: "Group/Club", space: "Spaces", special: "Special Events" }
+  const labels = { movie: "Show Time", bookclub: "Book Club", social: "Social Hive", club: "Group/Club", space: "Spaces", special: "Special Events", transport: "Transport" }
   return labels[hub_type] || hub_type
 }
 // A club event shows its OWN club name and colour, so Dinner Club and Book
@@ -86,6 +87,7 @@ function getMondayOf(d) {
 // 2026-08-04).
 // Exported (2026-10-02) for the Weekly Digest page -- same tile, not a copy.
 export function EventChip({ event, onTap, compact = false }) {
+  if (event?.is_trip) return <TripChip trip={event} onTap={onTap} compact={compact} />
   const colour = eventColour(event)
   const booked = event.bookings_count || 0
   // No seat limit (optional / no-limit events, 2026-10-31): show the count only.
@@ -147,6 +149,51 @@ export function EventChip({ event, onTap, compact = false }) {
       )}
     </button>
   )
+}
+
+// ── Trip chip (Transport Needs, 2026-12-10) ─────────────────────────────────
+// A trip you're part of. Deliberately unlike every other entry (Iain: "a
+// distinct visual in calendars"): indigo, a diagonal stripe, and the car
+// icon. Only ever in the viewer's own calendar -- the trips come from
+// /api/transport?view=calendar, never /api/events.
+function TripChip({ trip, onTap, compact = false }) {
+  return (
+    <button
+      onClick={() => onTap(trip)}
+      style={{
+        display: "block", width: "100%", textAlign: "left",
+        backgroundImage: TRANSPORT_STRIPES, backgroundColor: "var(--surface)",
+        borderLeft: `4px solid ${TRANSPORT_HEX}`, borderTop: `1px dashed ${TRANSPORT_HEX}`,
+        borderRight: `1px dashed ${TRANSPORT_HEX}`, borderBottom: `1px dashed ${TRANSPORT_HEX}`,
+        borderRadius: "0 8px 8px 0",
+        padding: compact ? "4px 6px" : "10px 12px",
+        marginBottom: compact ? 2 : 6,
+        cursor: "pointer",
+      }}
+    >
+      <div style={{
+        display: "flex", alignItems: "center", gap: 6,
+        fontWeight: compact ? 600 : 700, fontSize: compact ? 11 : 15, color: "var(--text)", lineHeight: 1.2,
+        whiteSpace: compact ? "nowrap" : "normal", overflow: compact ? "hidden" : "visible",
+      }}>
+        <span style={{ color: TRANSPORT_HEX, display: "flex", flexShrink: 0 }}><CarIcon size={compact ? 12 : 18} /></span>
+        <span style={{ overflow: "hidden", textOverflow: compact ? "ellipsis" : "unset" }}>{trip.title}</span>
+      </div>
+      {!compact && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 12, color: "var(--text-dim)" }}>{fmtTime(trip.event_time)}</span>
+          <span style={{ fontSize: 11, background: TRANSPORT_HEX, color: "#fff", padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>Transport</span>
+          {trip.trip_line && <span style={{ fontSize: 12, fontWeight: 700, color: TRANSPORT_HEX }}>{trip.trip_line}</span>}
+        </div>
+      )}
+    </button>
+  )
+}
+
+// A calendar dot -- a striped square for a trip, a round dot otherwise.
+function dotStyle(ev) {
+  if (ev?.is_trip) return { width: 9, height: 9, borderRadius: 2, backgroundImage: TRANSPORT_STRIPES, backgroundColor: "#fff", border: `1.5px solid ${TRANSPORT_HEX}`, boxSizing: "border-box" }
+  return { width: 8, height: 8, borderRadius: "50%", background: eventColour(ev) }
 }
 
 // ── Week View ─────────────────────────────────────────────────────────────────
@@ -434,12 +481,11 @@ function MonthView({ events, onEventTap }) {
               }}>{day.getDate()}</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 2, justifyContent: "center" }}>
                 {dayEvents.map(ev => {
-                  const colour = eventColour(ev)
                   return (
                     <div
                       key={ev.id}
                       title={ev.title}
-                      style={{ width: 8, height: 8, borderRadius: "50%", background: colour }}
+                      style={dotStyle(ev)}
                     />
                   )
                 })}
@@ -568,9 +614,16 @@ export default function CalendarView({ events = [], onEventTap, defaultView = "w
   const [clubScope, setClubScope] = useState(() =>
     loadFilterPrefs(FILTER_STORAGE_KEY)?.clubScope || "all"
   )
+  // Transport (2026-12-10) has its own on/off, stored separately and on by
+  // default, so residents with saved filters from before it existed still
+  // see their trips.
+  const [showTransport, setShowTransport] = useState(() =>
+    loadFilterPrefs(FILTER_STORAGE_KEY)?.hideTransport !== true
+  )
   useEffect(() => {
-    saveFilterPrefs(FILTER_STORAGE_KEY, { activeHubs, clubScope })
-  }, [activeHubs, clubScope])
+    saveFilterPrefs(FILTER_STORAGE_KEY, { activeHubs, clubScope, hideTransport: !showTransport })
+  }, [activeHubs, clubScope, showTransport])
+  const hasTrips = useMemo(() => events.some(ev => ev.is_trip), [events])
   const { myClubIds } = useMyClubs()
   const clubsInView = useMemo(() => {
     const seen = new Map()
@@ -588,6 +641,7 @@ export default function CalendarView({ events = [], onEventTap, defaultView = "w
   const month4Days = useMemo(() => Array.from({ length: 28 }, (_, i) => addDays(monday, i)), [monday])
 
   const filteredEvents = useMemo(() => events.filter(ev => {
+    if (ev.is_trip) return showTransport
     const key = hubKeyOf(ev)
     if (key === "space" && !SPACE_BOOKINGS_ENABLED) return false
     if (!activeHubs.includes(key)) return false
@@ -597,7 +651,7 @@ export default function CalendarView({ events = [], onEventTap, defaultView = "w
       if (clubScope !== "all" && clubScope !== "mine" && ev.club_id !== clubScope) return false
     }
     return true
-  }), [events, activeHubs, clubScope, myClubIds])
+  }), [events, activeHubs, clubScope, myClubIds, showTransport])
 
   const eventsByDate = useMemo(() => {
     const map = {}
@@ -684,8 +738,9 @@ export default function CalendarView({ events = [], onEventTap, defaultView = "w
             ...(SPACE_BOOKINGS_ENABLED ? [{ key: "space", type: "hub", label: "Spaces", Icon: SpaceIcon }] : []),
             { key: "special",  type: "hub", label: "Special Events", Icon: SpecialEventsIcon },
             { key: "club",     type: "club" },
+            ...(hasTrips ? [{ key: "transport", type: "transport", label: "Transport", Icon: CarIcon }] : []),
           ],
-          def => def.type === "club" ? clubScope !== "hide" : activeHubs.includes(def.key)
+          def => def.type === "club" ? clubScope !== "hide" : def.type === "transport" ? showTransport : activeHubs.includes(def.key)
         ).map(def => {
           if (def.type === "club") {
             // Club scope IS the clubs filter: All / My clubs / a specific
@@ -710,6 +765,28 @@ export default function CalendarView({ events = [], onEventTap, defaultView = "w
                 setClubScope={setClubScope}
                 clubsInView={clubsInView}
               />
+            )
+          }
+          if (def.type === "transport") {
+            // Only shown when the viewer has a trip in view (2026-12-10).
+            const on = showTransport
+            return (
+              <button
+                key="transport"
+                onClick={() => setShowTransport(v => !v)}
+                style={{
+                  display: "flex", alignItems: "center", gap: 5, flexShrink: 0,
+                  padding: "4px 10px", borderRadius: 20,
+                  border: `1px solid ${on ? TRANSPORT_HEX : "var(--border)"}`,
+                  backgroundImage: on ? TRANSPORT_STRIPES : "none",
+                  backgroundColor: on ? "var(--surface)" : "var(--surface2)",
+                  cursor: "pointer", fontFamily: "inherit",
+                  opacity: on ? 1 : 0.55, transition: "all 0.15s",
+                }}
+              >
+                <span style={{ display: "flex", color: on ? TRANSPORT_HEX : "var(--text-dim)", flexShrink: 0 }}><CarIcon size={14} /></span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: on ? TRANSPORT_HEX : "var(--text-dim)" }}>Transport</span>
+              </button>
             )
           }
           const { key, label, Icon } = def

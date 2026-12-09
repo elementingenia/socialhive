@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useUser } from "@/lib/UserContext"
 import { authedFetch } from "@/lib/getAuthToken"
-import { VotingIcon, SpecialEventsIcon, SurveysIcon, HappeningsNewsIcon, SwapIcon, MoviesIcon } from "@/components/NavIcons"
+import { VotingIcon, SpecialEventsIcon, SurveysIcon, HappeningsNewsIcon, SwapIcon, MoviesIcon, CarIcon } from "@/components/NavIcons"
 
 // Admin's single discovery entry point for hidden-by-default, occasional-use
 // hubs -- Iain, 2026-09-04: "change the Voting option in Admin to Occasional
@@ -65,6 +65,30 @@ export default function OccasionalActivitiesPage() {
   const [tradesMode, setTradesMode] = useState(null)
   const [tradesSaving, setTradesSaving] = useState(false)
   const [tradesError, setTradesError] = useState(null)
+  // Transport Needs (migration 150): Off / Admins / Everyone.
+  const [transportMode, setTransportMode] = useState(null)
+  const [transportSaving, setTransportSaving] = useState(false)
+  const [transportError, setTransportError] = useState(null)
+  useEffect(() => {
+    authedFetch("/api/transport?view=mode").then(r => r.ok ? r.json() : null)
+      .then(d => setTransportMode(d?.mode || "off")).catch(() => setTransportMode("off"))
+  }, [])
+  async function saveTransportMode(mode) {
+    setTransportSaving(true); setTransportError(null)
+    try {
+      const res = await authedFetch("/api/transport", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mode", mode }),
+      })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error || "Couldn't change the setting")
+      setTransportMode(mode)
+    } catch (err) {
+      setTransportError(err.message)
+    } finally {
+      setTransportSaving(false)
+    }
+  }
   useEffect(() => {
     authedFetch("/api/trades").then(r => r.ok ? r.json() : null)
       .then(d => setTradesMode(d?.mode || "off")).catch(() => setTradesMode("off"))
@@ -308,6 +332,56 @@ export default function OccasionalActivitiesPage() {
           </div>
         </div>
         {tradesError && <div style={{ color: "var(--danger)", fontSize: "0.82rem", marginTop: "0.5rem" }}>{tradesError}</div>}
+      </div>
+
+      <div style={{
+        background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "14px",
+        padding: "1rem", marginBottom: "0.75rem",
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.9rem" }}>
+          <span style={{ color: "var(--transport)", lineHeight: 0, width: 32, display: "flex", justifyContent: "center" }}><CarIcon size={32} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, color: "var(--transport)" }}>Transport Needs</div>
+            <div style={{ color: "var(--text-dim)", fontSize: "0.82rem" }}>
+              Residents ask for a lift; neighbours who are happy to drive offer to help.
+            </div>
+          </div>
+          {transportMode && transportMode !== "off" && (
+            <button type="button" onClick={() => router.push("/transport")} style={{
+              background: "none", border: "none", color: "var(--transport)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "0.85rem",
+            }}>Open ›</button>
+          )}
+        </div>
+        <div style={{ marginTop: "0.8rem" }}>
+          <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--text)", marginBottom: "0.35rem" }}>Who can use it</div>
+          <div style={{ display: "flex", gap: 6 }}>
+            {[["off", "Off"], ["admins", "Admins"], ["everyone", "Everyone"]].map(([key, label]) => {
+              const active = transportMode === key
+              return (
+                <button key={key} type="button" onClick={() => saveTransportMode(key)}
+                  disabled={transportMode === null || transportSaving} aria-pressed={active}
+                  style={{
+                    flex: 1, padding: "0.55rem 0.5rem", borderRadius: 10, fontFamily: "inherit",
+                    fontSize: "0.88rem", fontWeight: 700, cursor: "pointer",
+                    border: `1px solid ${active ? "var(--transport)" : "var(--border)"}`,
+                    background: active ? "var(--transport)" : "var(--surface)",
+                    color: active ? "#fff" : "var(--text-dim)",
+                    opacity: transportMode === null || transportSaving ? 0.6 : 1,
+                  }}>
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          <div style={{ fontSize: "0.75rem", color: "var(--text-dim)", marginTop: "0.35rem" }}>
+            {transportMode === "everyone"
+              ? "Every resident can ask for a lift and offer to drive."
+              : transportMode === "admins"
+                ? "Only admins can see and use it — use this to trial it."
+                : "Off: hidden from everyone."}
+          </div>
+        </div>
+        {transportError && <div style={{ color: "var(--danger)", fontSize: "0.82rem", marginTop: "0.5rem" }}>{transportError}</div>}
       </div>
 
       {AREAS.map(area => {
