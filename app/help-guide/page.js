@@ -424,6 +424,38 @@ export default function HelpGuidePage() {
       <style>{PRINT_STYLE}</style>
       <div style={{ minHeight: "100vh", background: bg, fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif", color: text }}>
 
+        {/* ── Pinned action bar ── stays on screen however far the reader scrolls,
+             so there is always a way back to the app (BUG-111). */}
+        <div className="no-print" style={{
+          position: "sticky", top: 0, zIndex: 30,
+          background: "#fff", borderBottom: `1px solid ${border}`,
+          boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+          padding: "0.6rem 1rem",
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          gap: "0.5rem", flexWrap: "wrap",
+        }}>
+          <a
+            href="/home"
+            style={{
+              display: "inline-flex", alignItems: "center", minHeight: 44,
+              padding: "0.55rem 1.1rem",
+              background: "#1a7a6e", color: "#fff",
+              borderRadius: 22, fontSize: "0.95rem", fontWeight: 700,
+              fontFamily: "inherit", textDecoration: "none", whiteSpace: "nowrap",
+            }}
+          >← Back to the app</a>
+          <button
+            onClick={() => window.print()}
+            style={{
+              minHeight: 44, padding: "0.55rem 1rem",
+              background: "#fff", color: "#1a7a6e",
+              border: "1px solid #1a7a6e", borderRadius: 22,
+              fontSize: "0.85rem", fontWeight: 600, cursor: "pointer",
+              fontFamily: "inherit", whiteSpace: "nowrap",
+            }}
+          >↓ Save as PDF</button>
+        </div>
+
         {/* ── Document header ── */}
         <header style={{
           background: `linear-gradient(135deg, ${teal} 0%, #1a7a6e 100%)`,
@@ -431,43 +463,6 @@ export default function HelpGuidePage() {
           padding: "2rem 1.5rem 1.75rem",
           position: "relative",
         }}>
-          <div className="no-print" style={{
-            position: "absolute", top: "1rem", right: "1rem",
-            display: "flex", flexWrap: "wrap", gap: "0.5rem",
-            justifyContent: "flex-end", maxWidth: "calc(100% - 2rem)",
-          }}>
-            <a
-              href="/home"
-              style={{
-                padding: "0.45rem 1rem",
-                background: "rgba(255,255,255,0.2)",
-                color: "#fff",
-                border: "1px solid rgba(255,255,255,0.4)",
-                borderRadius: 20,
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                cursor: "pointer",
-                fontFamily: "inherit",
-                textDecoration: "none",
-                whiteSpace: "nowrap",
-              }}
-            >← Back to Element Happenings</a>
-            <button
-              onClick={() => window.print()}
-              style={{
-                padding: "0.45rem 1rem",
-                background: "rgba(255,255,255,0.2)",
-                color: "#fff",
-                border: "1px solid rgba(255,255,255,0.4)",
-                borderRadius: 20,
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                cursor: "pointer",
-                fontFamily: "inherit",
-              }}
-            >↓ Save as PDF</button>
-          </div>
-
           <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1rem" }}>
             <img src="/logo_hex_bee.png" alt="" style={{ width: 52, height: 52, filter: "brightness(0) invert(1) opacity(0.9)" }} />
             <div>
