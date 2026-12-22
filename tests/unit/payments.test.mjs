@@ -5,7 +5,7 @@
 //   npm run test:unit
 
 import {
-  freeSeatsFor, payableSeats, isAwaitingPayment, sumUnpaidSeats,
+  freeSeatsFor, payableSeats, isWronglyNotRequired, isAwaitingPayment, sumUnpaidSeats,
   paymentReminderDue, isPartial, isPaid, amountOwing, derivePaymentStatus,
   bookingStatusBadge, paymentSummary, isRefundPending, isRefundIssued, refundsOutstandingTotal,
   remainingBalance, wholeDollar, balancePhrase, paymentReminderPhrase, seatsPhrase, badgeText,
@@ -190,6 +190,20 @@ ok2(sumUnpaidSeats([drvSolo, other], drvEvent) === 2, 'unpaid seats skip the fre
 ok2(paymentReminderDue({ ...drvEvent, payment_due_by: '2026-01-01' }, drvSolo, '2026-02-01') === false, 'no reminder for a solo free driver')
 ok2(amountOwing(drvEvent, 0) === 0, 'amountOwing: 0 seats owes 0')
 ok2(amountOwing(drvEvent, undefined) === 40, 'amountOwing: missing seats defaults to 1')
+
+// The daily data check's rule (BUG-114)
+{
+  const paid = { payment_required: true, cost: 35 }
+  const nr = (over = {}) => ({ member_id: 'x', seats: 1, status: 'confirmed', payment_status: 'not_required', ...over })
+  ok2(isWronglyNotRequired(nr(), paid) === true, 'check: priced event marked nothing-to-pay is wrong')
+  ok2(isWronglyNotRequired(nr({ status: 'waitlist' }), paid) === true, 'check: waitlisted counts too')
+  ok2(isWronglyNotRequired(nr({ status: 'cancelled' }), paid) === false, 'check: cancelled ignored')
+  ok2(isWronglyNotRequired(nr({ payment_status: 'pending' }), paid) === false, 'check: pending is fine')
+  ok2(isWronglyNotRequired(nr(), { payment_required: true, cost: 0 }) === false, 'check: $0 event owes nothing (Bull and Bush Lunch)')
+  ok2(isWronglyNotRequired(nr(), { payment_required: false, cost: 35 }) === false, 'check: free event is fine')
+  ok2(isWronglyNotRequired(nr({ member_id: 'd' }), drvEvent) === false, 'check: free bus driver owes nothing')
+  ok2(isWronglyNotRequired(nr({ member_id: 'd', seats: 2 }), drvEvent) === true, "check: driver's guest still pays")
+}
 
 console.log(`lib/payments.js (partial payments + refund ledger): ${pass2} passed, ${fail2} failed`)
 

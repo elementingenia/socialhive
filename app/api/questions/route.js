@@ -8,6 +8,7 @@ import {
 import { resolveMemberName } from "@/lib/memberName"
 import { readMessageRequest, prepareImages, storeImages } from "@/lib/questionImages"
 import { hasContent, photoSuffix } from "@/lib/questionImageRules"
+import { ANSWERED_STATUSES } from "@/lib/questionSeen"
 
 export const dynamic = "force-dynamic"
 
@@ -88,7 +89,10 @@ export async function GET(req) {
     const toAnswer = box.filter(q => q.status === "open" || q.status === "followup").length
     const { data: mine } = await supabaseAdmin.from("questions")
       .select("id").eq("asker_member_id", member.id)
-      .in("status", ["answered", "closed"]).is("asker_seen_at", null)
+      .in("status", ANSWERED_STATUSES).is("asker_seen_at", null)
+      // Only a real answerer reply counts (lib/questionSeen.js, BUG-112):
+      // Finalise with no reply leaves answered_at null.
+      .not("answered_at", "is", null)
     const mineUnseen = (mine || []).length
     return NextResponse.json({ count: toAnswer + mineUnseen, toAnswer, mineUnseen })
   }
