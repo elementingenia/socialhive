@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { authedFetch } from "@/lib/getAuthToken"
 import { useUI } from "@/lib/UIContext"
+import { hasUnseenAnswer } from "@/lib/questionSeen"
 import QuestionImagePicker, { messageRequestInit, sendErrorMessage } from "@/components/QuestionImagePicker"
 import ImageCarouselModal from "@/components/ImageCarouselModal"
 
@@ -84,7 +85,7 @@ export default function QuestionsPage() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
           {list.map(q => {
-            const unseen = tab === "mine" && !q.asker_seen_at && (q.status === "answered" || q.status === "closed")
+            const unseen = tab === "mine" && hasUnseenAnswer(q)
             const needsMe = tab === "answering" && (q.status === "open" || q.status === "followup")
             return (
               <button key={q.id} onClick={() => setOpenId(q.id)}

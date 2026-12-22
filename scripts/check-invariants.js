@@ -61,15 +61,17 @@ const checks = []
 // 1. Paid-event bookings that never got payment_status set correctly.
 // (The exact 2026-07-07 bug: api/bookings/route.js inserts that forgot to
 // set payment_status inherited the DB default 'not_required', meant only
-// for free events.)
+// for free events.) The rule itself is lib/payments.js isWronglyNotRequired(),
+// so a $0 event or a bus driver who rides free isn't reported (BUG-114).
 checks.push({
   name: 'paid-event bookings stuck at payment_status=not_required',
   run: async () => {
+    const { isWronglyNotRequired } = await import('../lib/payments.js')
     const rows = await rest(
-      "bookings?select=id,status,payment_status,events!inner(title,payment_required)" +
+      "bookings?select=id,status,payment_status,seats,member_id,events!inner(title,payment_required,cost,has_bus,bus_driver_id,bus_driver_free)" +
       "&events.payment_required=eq.true&payment_status=eq.not_required&status=neq.cancelled"
     )
-    return rows.map(r => `booking ${r.id} on "${r.events.title}" (status=${r.status})`)
+    return rows.filter(r => isWronglyNotRequired(r, r.events)).map(r => `booking ${r.id} on "${r.events.title}" (status=${r.status})`)
   },
 })
 

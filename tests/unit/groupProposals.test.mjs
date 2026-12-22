@@ -24,10 +24,10 @@ t("validateProposal rejects a long description", () => assert.match(validateProp
 t("validateProposal allows a missing description", () => assert.equal(validateProposal({ name: "Walkers", description: "" }), null))
 
 t("duplicate of an existing club", () => assert.match(duplicateMessage("book club", [{ name: "Book Club" }], []), /already a group/))
-t("duplicate of an open proposal", () => assert.match(duplicateMessage("Morning walkers", [], [live(5)]), /already been proposed/))
-t("expired proposal is not a duplicate", () => assert.equal(duplicateMessage("Morning walkers", [], [live(61)]), null))
-t("declined proposal is not a duplicate", () => assert.equal(duplicateMessage("Morning walkers", [], [{ ...live(5), status: STATUS.DECLINED }]), null))
-t("editing a proposal doesn't clash with itself", () => assert.equal(duplicateMessage("Morning walkers", [], [live(5)], "p1"), null))
+t("duplicate of an open proposal", () => assert.match(duplicateMessage("Morning walkers", [], [live(5)], null, NOW), /already been proposed/))
+t("expired proposal is not a duplicate", () => assert.equal(duplicateMessage("Morning walkers", [], [live(61)], null, NOW), null))
+t("declined proposal is not a duplicate", () => assert.equal(duplicateMessage("Morning walkers", [], [{ ...live(5), status: STATUS.DECLINED }], null, NOW), null))
+t("editing a proposal doesn't clash with itself", () => assert.equal(duplicateMessage("Morning walkers", [], [live(5)], "p1", NOW), null))
 
 t("parseThreshold default", () => assert.equal(parseThreshold(undefined), DEFAULT_THRESHOLD))
 t("parseThreshold reads a number", () => assert.equal(parseThreshold("8"), 8))
