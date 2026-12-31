@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { supabase } from "@/lib/supabase"
 import PinButton from "@/components/PinButton"
+import DocumentLinkButton from "@/components/DocumentLinkButton"
 import { usePins } from "@/lib/usePins"
 
 const COLOUR = "var(--committee)"
@@ -120,12 +121,12 @@ export default function CommitteeDocumentsPage() {
       ) : (
         filtered.map(d => (
           <div key={d.id} style={{
-            display: "flex", alignItems: "flex-start", gap: "0.5rem", background: "var(--surface)", border: "1px solid var(--border)",
+            display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "0.5rem", background: "var(--surface)", border: "1px solid var(--border)",
             borderLeft: `4px solid ${COLOUR}`, borderRadius: 10, padding: "0.75rem 0.9rem", marginBottom: 8,
           }}>
           <a href={attachmentHref(d.file_url, d.file_name)}
             {...(isViewableAttachment(d.file_name) ? {} : { target: "_blank", rel: "noreferrer" })} style={{
-            display: "block", flex: 1, minWidth: 0, textDecoration: "none",
+            display: "block", flex: "1 1 9rem", minWidth: 0, textDecoration: "none",
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
               <FileTypeBadge fileName={d.file_name} />
@@ -135,7 +136,10 @@ export default function CommitteeDocumentsPage() {
               {categoryNames(d) ? `${categoryNames(d)} · ` : ""}{fmt(d.created_at)}
             </div>
           </a>
-          <PinButton pinned={isPinned("document", d.id)} onToggle={() => togglePin("document", d.id)} label={d.title} />
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", flexShrink: 0 }}>
+            <PinButton pinned={isPinned("document", d.id)} onToggle={() => togglePin("document", d.id)} label={d.title} />
+            <DocumentLinkButton doc={d} />
+          </div>
           </div>
         ))
       )}

@@ -1277,6 +1277,12 @@ export default function AdminGuidePage() {
                 as its only category), but only admins can edit, hide or delete a document once it's up.
                 Committee → Documents lists anything that has Committee Meetings among its categories.
               </Step>
+              <Step>
+                Every document has a <strong>🔗 Copy Link</strong> button (added 2026-12-31) for sending it to
+                residents. A link keeps working when you edit the title, description or categories. It stops
+                working if the document is <strong>Hidden</strong> or deleted, so a replacement you upload needs
+                a new link sent out. Hidden documents have no Copy Link button.
+              </Step>
             </Subsection>
           </Section>
 
