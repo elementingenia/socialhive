@@ -1,22 +1,31 @@
 import { supabaseAdmin as supa } from "@/lib/supabaseAdmin"
 import { NextResponse } from "next/server"
 import { notify } from "@/lib/notify"
-import { eventReminderDue } from "@/lib/booking"
+import { sydneyTodayStr, sydneyDateStrPlusDays, isoToSydneyDateStr } from "@/lib/date"
+import { confirmedSeats, reminderKey, reminderMessage, isOnTodayStill, TODAY_TYPE, DAY_BEFORE_TYPE } from "@/lib/eventReminders"
 
-// Mirrors app/api/cron/book-return-check and payment-due-check exactly,
-// including the two caching gotchas found live 2026-07-15 (force-dynamic AND
-// a no-store fetch on the supabase client, or a just-written *_reminded_at
-// reads back stale on the next run) -- see book-return-check for the full
-// write-up.
+// Mirrors app/api/cron/book-return-check and payment-due-check, including the
+// caching gotcha found live 2026-07-15 (force-dynamic AND a no-store supabase
+// client) -- see book-return-check for the full write-up.
 export const dynamic = "force-dynamic"
+export const maxDuration = 60
 
-// "Day-before" reminder for anything a resident has a confirmed seat on --
-// every hub, not just one (Iain, 2026-07-26: "it's one that should be there
-// anyway", flagged missing while drafting the community flyer). Once-only
-// per booking via bookings.event_reminded_at (migration 064). Vercel Cron
-// issues GET with Authorization: Bearer <CRON_SECRET>; fails closed if
-// CRON_SECRET is unset, same reasoning as the other two crons (an
-// unconfigured endpoint here could spam every resident with a booking).
+const BATCH = 10
+
+// Two reminders for anything a resident has a confirmed seat on, every hub,
+// including residents named on someone else's booking (Iain, 2027-01-01):
+// the day before, and the morning of the event (which also shows as a popup).
+//
+// Runs 20:00 UTC, ~7am in Sydney (~6am in winter). Dates are Sydney's, never
+// the server's: BUG-115, at 20:00 UTC the server's "tomorrow" is already
+// Sydney's today, so the day-before reminder used to arrive on the day.
+//
+// "Already sent" is judged by what went out today, so a second run on the same
+// day sends nothing twice, and an event moved to a new date is reminded again.
+//
+// Vercel Cron issues GET with Authorization: Bearer <CRON_SECRET>; fails closed
+// if CRON_SECRET is unset (an open endpoint could spam every resident).
+// ?dry_run=1 (same secret) reports the numbers and sends nothing.
 export async function GET(req) {
   const configuredSecret = process.env.CRON_SECRET
   if (!configuredSecret) {
@@ -26,37 +35,65 @@ export async function GET(req) {
   if (auth !== `Bearer ${configuredSecret}`) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 })
   }
+  const dryRun = new URL(req.url).searchParams.get("dry_run") === "1"
 
   const now = new Date()
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  const pad = (n) => String(n).padStart(2, "0")
-  const tomorrowStr = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`
+  const today = sydneyTodayStr(now)
+  const tomorrow = sydneyDateStrPlusDays(1, now)
 
-  // Pull tomorrow's confirmed bookings directly (event_date filter server-side
-  // is fine here, unlike book-return-check's due-date comparison -- this is a
-  // straight equality on an indexed date column, not the embedded-resource
-  // filter that proved unreliable there).
-  const { data: rows, error } = await supa
-    .from("bookings")
-    .select("id, member_id, status, event_reminded_at, event_id, events!inner(id, title, event_date, event_time, hub_type, location_type, location, archived)")
-    .eq("status", "confirmed")
-    .eq("events.event_date", tomorrowStr)
-    .eq("events.archived", false)
+  const { data: events, error: evErr } = await supa
+    .from("events")
+    .select("id, title, event_date, event_time, location, archived")
+    .in("event_date", [today, tomorrow])
+    .eq("archived", false)
+  if (evErr) return NextResponse.json({ error: evErr.message }, { status: 500 })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  const byId = new Map((events || []).filter(e => e.event_date === tomorrow || isOnTodayStill(e, now)).map(e => [e.id, e]))
+  const ids = [...byId.keys()]
+  const empty = { ok: true, dry_run: dryRun, today: 0, tomorrow: 0 }
+  if (!ids.length) return NextResponse.json(empty)
 
-  const due = (rows || []).filter(b => eventReminderDue(b.events, b, tomorrowStr))
+  const [bk, at, nt] = await Promise.all([
+    supa.from("bookings").select("event_id, member_id, contact_id, status").in("event_id", ids).in("status", ["confirmed", "waitlist"]),
+    supa.from("booking_attendees").select("event_id, member_id, owner_id, owner_contact_id").in("event_id", ids).not("member_id", "is", null),
+    supa.from("notifications").select("id, event_id, member_id, type, created_at, read_at").in("event_id", ids).in("type", [TODAY_TYPE, DAY_BEFORE_TYPE]),
+  ])
+  const failed = bk.error || at.error || nt.error
+  if (failed) return NextResponse.json({ error: failed.message }, { status: 500 })
 
-  let reminded = 0
-  for (const b of due) {
-    const ev = b.events
-    const timeText = ev?.event_time ? ` at ${ev.event_time.slice(0, 5)}` : ""
-    const whereText = ev?.location ? ` (${ev.location})` : ""
-    const msg = `Reminder: ${ev?.title || "your event"} is tomorrow${timeText}${whereText}.`
-    await notify(b.member_id, b.event_id, "event_reminder", msg)
-    await supa.from("bookings").update({ event_reminded_at: new Date().toISOString() }).eq("id", b.id)
-    reminded++
+  const sentToday = new Set((nt.data || [])
+    .filter(n => isoToSydneyDateStr(n.created_at) === today)
+    .map(n => `${n.type}:${reminderKey(n.member_id, n.event_id)}`))
+
+  const due = confirmedSeats(bk.data, at.data)
+    .map(s => ({ ...s, event: byId.get(s.event_id), type: byId.get(s.event_id).event_date === today ? TODAY_TYPE : DAY_BEFORE_TYPE }))
+    .filter(s => !sentToday.has(`${s.type}:${reminderKey(s.member_id, s.event_id)}`))
+
+  const counts = {
+    ...empty,
+    today: due.filter(s => s.type === TODAY_TYPE).length,
+    tomorrow: due.filter(s => s.type === DAY_BEFORE_TYPE).length,
+    named: due.filter(s => s.named).length,
+  }
+  if (dryRun) return NextResponse.json(counts)
+
+  // Today's reminder replaces yesterday's in the bell, so one event never
+  // shows as two unread alerts. Before sending, so the phone's badge is right.
+  const todays = new Set(due.filter(s => s.type === TODAY_TYPE).map(s => reminderKey(s.member_id, s.event_id)))
+  const replaced = (nt.data || [])
+    .filter(n => n.type === DAY_BEFORE_TYPE && !n.read_at && todays.has(reminderKey(n.member_id, n.event_id)))
+    .map(n => n.id)
+  for (let i = 0; i < replaced.length; i += 100) {
+    await supa.from("notifications").update({ read_at: now.toISOString() }).in("id", replaced.slice(i, i + 100))
   }
 
-  return NextResponse.json({ ok: true, checked: (rows || []).length, reminded })
+  const pushes = []
+  for (let i = 0; i < due.length; i += BATCH) {
+    const sent = await Promise.all(due.slice(i, i + BATCH).map(s =>
+      notify(s.member_id, s.event_id, s.type, reminderMessage(s.event, s.type))))
+    pushes.push(...sent.map(r => r?.push))
+  }
+  await Promise.allSettled(pushes)
+
+  return NextResponse.json(counts)
 }

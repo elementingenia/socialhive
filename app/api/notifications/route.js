@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin"
 export const dynamic = "force-dynamic"
 import { NextResponse } from 'next/server'
 import { rewordEventReminder, isExpiredEventReminder } from "@/lib/notifications"
+import { wantsPopup } from "@/lib/eventReminders"
 import { clubForNoticeMessage } from "@/lib/clubNotices"
 
 async function getMember(token) {
@@ -26,7 +27,7 @@ export async function GET(req) {
   if (new URL(req.url).searchParams.get('count')) {
     const { data, error } = await supabaseAdmin
       .from('notifications')
-      .select('id, type, read_at, events(event_date, event_time)')
+      .select('id, type, read_at, events(event_date, event_time, archived)')
       .eq('member_id', member.id)
       .order('created_at', { ascending: false })
       .limit(50)
@@ -37,7 +38,10 @@ export async function GET(req) {
       await supabaseAdmin.from('notifications').update({ read_at: now.toISOString() }).in('id', expiredIds)
     }
     const count = (data || []).filter(n => !n.read_at && !expiredIds.includes(n.id)).length
-    return NextResponse.json({ count })
+    // today: how many "It's today" popups are waiting. Rides on this poll so
+    // the popup needs no polling of its own (BUG-094).
+    const today = (data || []).filter(n => wantsPopup(n, now)).length
+    return NextResponse.json({ count, today })
   }
 
   const { data, error } = await supabaseAdmin
