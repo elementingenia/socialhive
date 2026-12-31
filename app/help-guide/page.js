@@ -1801,6 +1801,11 @@ export default function HelpGuidePage() {
                 just that category. Tap a document to view or download it.
               </Step>
               <Step>
+                <strong>Archived:</strong> older documents are moved to the <strong>📁 Archived</strong> folder at
+                the bottom of the list, to keep things tidy. You can still open them, and searching finds them
+                too. If you don&apos;t see the folder, nothing has been archived.
+              </Step>
+              <Step>
                 <strong>Sending someone a document:</strong> tap <strong>🔗 Copy Link</strong> on the document
                 (it changes to <strong>✓ Copied</strong>), then paste the link into a text, email or WhatsApp
                 message. When they tap it, Documents opens at that document with an outline around it. If they

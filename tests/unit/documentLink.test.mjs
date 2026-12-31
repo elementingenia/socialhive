@@ -37,4 +37,25 @@ t("the landed list always contains the document", () => {
     assert.ok(visibleDocuments({ docs, filter: r.filter, folderId: NF }).some(x => x.id === d.id), d.title)
   }
 })
+// Archived (migration 151)
+const arch = [...docs,
+  { id: "a1", title: "Old minutes", created_at: "2025-01-01", archived_at: "2026-12-31T00:00:00Z", categories: [{ id: "c1", name: "Committee Meetings" }] },
+  { id: "a2", title: "Old guide", created_at: "2025-02-01", archived_at: "2026-12-31T00:00:00Z", categories: [{ id: NF, name: "New Features" }] },
+]
+const ids = o => visibleDocuments({ docs: arch, folderId: NF, ...o }).map(d => d.id)
+t("archived leaves All, its category and the New Features folder", () => {
+  assert.deepEqual(ids({ filter: "all" }), [ID, "d3"])
+  assert.deepEqual(ids({ filter: "c1" }), [ID])
+  assert.deepEqual(ids({ filter: NF }), ["d2"])
+})
+t("the Archived folder holds only archived, newest first", () => assert.deepEqual(ids({ filter: "archived" }), ["a2", "a1"]))
+t("search still finds archived, narrowed by the pill", () => {
+  assert.deepEqual(ids({ filter: "all", query: "minutes" }), [ID, "a1"])
+  assert.deepEqual(ids({ filter: "c1", query: "old" }), ["a1"])
+  assert.deepEqual(ids({ filter: "archived", query: "minutes" }), ["a1"])
+})
+t("a link to an archived document opens the Archived folder", () => {
+  for (const id of ["a1", "a2"]) assert.deepEqual(resolveLinkedDocument({ docs: arch, docId: id, folderId: NF }), { id, filter: "archived" })
+})
+t("one letter isn't a search", () => assert.deepEqual(ids({ filter: "all", query: "o" }), [ID, "d3"]))
 console.log(`documentLink: ${n} passed`)
