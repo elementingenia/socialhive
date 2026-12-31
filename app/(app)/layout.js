@@ -11,6 +11,7 @@ import PinModal from "@/components/PinModal"
 import NotificationsDrawer from "@/components/NotificationsDrawer"
 import FindButton from "@/components/FindButton"
 import AskButton from "@/components/AskButton"
+import FestiveFireworks from "@/components/FestiveFireworks"
 import { loginHref } from "@/lib/safeNext"
 import { authedFetch } from "@/lib/getAuthToken"
 
@@ -76,6 +77,9 @@ function InnerLayout({ children }) {
       <FindButton />
       {/* Ask a question, just above Find (Iain, 2026-10-10). */}
       <AskButton />
+      {/* New Year fireworks (Iain, 2026-12-31): once per resident per device,
+          1-7 January only. Rules: lib/festiveGreeting.js. */}
+      <FestiveFireworks />
 
       {savedToast && (
         <div style={{
