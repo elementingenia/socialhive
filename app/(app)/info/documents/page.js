@@ -6,11 +6,15 @@ import { useUser } from "@/lib/UserContext"
 import { useOwners } from "@/lib/useOwners"
 import PinButton from "@/components/PinButton"
 import DocumentLinkButton from "@/components/DocumentLinkButton"
+import DocumentFolderRow from "@/components/DocumentFolderRow"
 import { usePins } from "@/lib/usePins"
 import { Sheet, CategoryPicker, COLOUR, inputStyle, labelStyle, getToken } from "@/components/ResidentEditPanel"
 import { MAX_ATTACHMENT_BYTES, tooLargeMessage } from "@/lib/attachmentLimits"
 import { resolveLinkedDocument } from "@/lib/documentLink"
-import { NEW_FEATURES_KEY, NEW_FEATURES_NAME, visibleDocuments, orderPills, isInFolder } from "@/lib/newFeatures"
+import {
+  NEW_FEATURES_KEY, NEW_FEATURES_NAME, visibleDocuments, orderPills, isInFolder,
+  ARCHIVED_FILTER, ARCHIVED_NAME, ARCHIVED_NOTE, isArchived,
+} from "@/lib/newFeatures"
 
 const secondaryButtonStyle = {
   padding: "0.5rem 0.9rem", borderRadius: 10, border: "1px solid var(--border)",
@@ -51,7 +55,7 @@ function viewerHref(doc) {
   return `/documents/view?url=${encodeURIComponent(doc.file_url)}&name=${encodeURIComponent(name)}&color=${encodeURIComponent(COLOUR)}`
 }
 
-function DocumentCard({ doc, isAdmin, badge, onEdit, onToggleActive, onDelete, onOpen, pinned, onTogglePin, linked, cardRef }) {
+function DocumentCard({ doc, isAdmin, badges = [], onEdit, onToggleActive, onToggleArchived, busy, onDelete, onOpen, pinned, onTogglePin, linked, cardRef }) {
   return (
     <div ref={cardRef} style={{
       background: "var(--surface)", borderRadius: 12,
@@ -72,12 +76,12 @@ function DocumentCard({ doc, isAdmin, badge, onEdit, onToggleActive, onDelete, o
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.2rem", flexWrap: "wrap" }}>
           <FileTypeBadge fileName={doc.file_name} />
           <span style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text)" }}>{doc.title}</span>
-          {badge && (
-            <span style={{
+          {badges.map(badge => (
+            <span key={badge} style={{
               fontSize: "0.65rem", fontWeight: 700, padding: "0.1rem 0.45rem",
               borderRadius: 10, background: "var(--surface2)", color: "var(--text-dim)",
             }}>{badge}</span>
-          )}
+          ))}
         </div>
         {doc.description && (
           <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-dim)", lineHeight: 1.45 }}>
@@ -108,6 +112,11 @@ function DocumentCard({ doc, isAdmin, badge, onEdit, onToggleActive, onDelete, o
             cursor: "pointer", fontFamily: "inherit",
             background: doc.active ? "#dcfce7" : "#fee2e2", color: doc.active ? "#166534" : "#991b1b",
           }}>{doc.active ? "Active" : "Hidden"}</button>
+          <button onClick={onToggleArchived} disabled={busy} style={{
+            fontSize: "0.75rem", padding: "0.25rem 0.6rem", borderRadius: 6, border: "1px solid var(--border)",
+            cursor: busy ? "wait" : "pointer", fontFamily: "inherit", background: "var(--surface2)", color: "var(--text)",
+            opacity: busy ? 0.6 : 1,
+          }}>{isArchived(doc) ? "Move back" : "Archive"}</button>
           <button onClick={onDelete} style={{
             fontSize: "0.75rem", padding: "0.25rem 0.6rem", borderRadius: 6, border: "1px solid #fca5a5",
             cursor: "pointer", fontFamily: "inherit", background: "#fee2e2", color: "#991b1b",
@@ -403,6 +412,9 @@ function DocCategoryManager({ categories, setCategories, onSaved }) {
 //  - The New Features pill always sits last.
 //  - Search (2+ letters) matches title, description, category and file name
 //    across everything, folder included, narrowed by the active pill.
+//  - Archived (migration 151) works the same way, last of all: admins move a
+//    document in with Archive and out with Move back. Archived documents show
+//    only in there and in searches. The folder isn't shown while it's empty.
 //  - ?nf=YYYY-MM-DD (a new_features notification/push) opens that day's PDF
 //    in the in-app viewer; ?folder=new-features opens the folder.
 //  - ?doc=<id> (a document's own 🔗 Copy Link, lib/documentLink.js) scrolls to
@@ -434,8 +446,11 @@ function DocumentsPageInner() {
     let catRes = await supabase.from("document_categories").select("id, name, display_order, system_key").eq("active", true).order("display_order")
     if (catRes.error) catRes = await supabase.from("document_categories").select("id, name, display_order").eq("active", true).order("display_order")
     const docCols = "id, title, description, file_url, file_name, file_type, active, created_at, links:document_category_links(category:document_categories(id, name))"
-    let docRes = await supabase.from("documents").select(docCols + ", feature_date").order("created_at", { ascending: false })
-    if (docRes.error) docRes = await supabase.from("documents").select(docCols).order("created_at", { ascending: false })
+    let docRes
+    for (const extra of [", feature_date, archived_at", ", feature_date", ""]) { // archived_at: migration 151
+      docRes = await supabase.from("documents").select(docCols + extra).order("created_at", { ascending: false })
+      if (!docRes.error) break
+    }
     setCategories(catRes.data || [])
     // A document can sit in several categories (migration 115); flatten the
     // join rows to a plain, A–Z list per document.
@@ -461,7 +476,7 @@ function DocumentsPageInner() {
     if (!nf) return
     setFilter(folderId)
     const doc = documents.find(d => d.feature_date === nf && d.active)
-      || documents.find(d => d.active && isInFolder(d, folderId))   // that day's gone? newest instead
+      || documents.find(d => d.active && !isArchived(d) && isInFolder(d, folderId))   // that day's gone? newest instead
     // ONE navigation only (fix 2026-10-05). This used to router.replace()
     // to the folder and then router.push() the viewer straight after, but
     // Next.js only commits the last of two back-to-back navigations -- the
@@ -509,6 +524,33 @@ function DocumentsPageInner() {
     load()
   }
 
+  const [archivingId, setArchivingId] = useState(null)
+  const [notice, setNotice] = useState(null) // { text, error? } -- the document leaves the list, so say where it went
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(() => setNotice(null), 5000)
+    return () => clearTimeout(t)
+  }, [notice])
+
+  async function toggleArchived(doc) {
+    const archive = !isArchived(doc)
+    setArchivingId(doc.id)
+    try {
+      const token = await getToken()
+      const res = await fetch("/api/info/documents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ id: doc.id, archived: archive }),
+      })
+      if (!res.ok) throw new Error("not saved")
+      await load()
+      setNotice({ text: archive ? `"${doc.title}" moved to Archived` : `"${doc.title}" moved back to Documents` })
+    } catch {
+      setNotice({ text: `Couldn't ${archive ? "archive" : "move back"} "${doc.title}". Please try again.`, error: true })
+    }
+    setArchivingId(null)
+  }
+
   async function deleteDoc(doc) {
     if (!confirm(`Delete "${doc.title}"? This cannot be undone.`)) return
     const token = await getToken()
@@ -526,10 +568,17 @@ function DocumentsPageInner() {
   const filtered = useMemo(
     () => visibleDocuments({ docs: visible, filter: activeFilter, query, folderId }),
     [visible, activeFilter, query, folderId])
-  const folderCount = useMemo(() => visible.filter(d => isInFolder(d, folderId)).length, [visible, folderId])
+  const folderCount = useMemo(() => visible.filter(d => !isArchived(d) && isInFolder(d, folderId)).length, [visible, folderId])
   const searching = query.trim().length >= 2
   const showFolderRow = activeFilter === "all" && !searching && !!folderId && folderCount > 0
+  // Counted from everything this person can load (residents are never sent hidden ones).
+  const archivedCount = useMemo(() => documents.filter(isArchived).length, [documents])
+  const showArchivedRow = activeFilter === "all" && !searching && archivedCount > 0
   const pills = orderPills(categories, folderId)
+  // The last archived document was just moved back: its folder is gone, so go back to All.
+  useEffect(() => {
+    if (!loading && activeFilter === ARCHIVED_FILTER && archivedCount === 0) setFilter("all")
+  }, [loading, activeFilter, archivedCount])
 
   if (loading) return (
     <div style={{ padding: "1.25rem 1rem" }}>
@@ -565,7 +614,7 @@ function DocumentsPageInner() {
 
       {pills.length > 0 && (
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" }}>
-          {[{ id: "all", name: "All" }, ...pills].map(c => (
+          {[{ id: "all", name: "All" }, ...pills, ...(archivedCount ? [{ id: ARCHIVED_FILTER, name: `📁 ${ARCHIVED_NAME}` }] : [])].map(c => (
             <button key={c.id} onClick={() => setFilter(c.id)} style={{
               padding: "0.35rem 0.9rem", borderRadius: 20, border: "none",
               fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer",
@@ -583,7 +632,7 @@ function DocumentsPageInner() {
         </div>
       )}
 
-      {filtered.length === 0 && !showFolderRow ? (
+      {filtered.length === 0 && !showFolderRow && !showArchivedRow ? (
         <div style={{ textAlign: "center", padding: "2.5rem 1rem", color: "var(--text-dim)", fontSize: "0.9rem" }}>
           <div style={{ fontSize: "1.8rem", marginBottom: "0.5rem" }}>📄</div>
           {searching ? `No documents match "${query.trim()}"` : "No documents yet"}
@@ -593,28 +642,31 @@ function DocumentsPageInner() {
           <DocumentCard key={doc.id} doc={doc} isAdmin={isAdmin} onOpen={href => router.push(href)}
             pinned={isPinned("document", doc.id)} onTogglePin={() => togglePin("document", doc.id)}
             linked={doc.id === linkedId} cardRef={doc.id === linkedId ? linkedCard : undefined}
-            badge={isAdmin && !doc.active ? "Hidden" : null}
+            badges={[isAdmin && !doc.active && "Hidden", isArchived(doc) && activeFilter !== ARCHIVED_FILTER && ARCHIVED_NAME].filter(Boolean)}
             onEdit={() => { setEditingDoc(doc); setSheet("edit") }}
             onToggleActive={() => toggleActive(doc)}
+            onToggleArchived={() => toggleArchived(doc)} busy={archivingId === doc.id}
             onDelete={() => deleteDoc(doc)} />
         ))
       )}
 
       {showFolderRow && (
-        <button type="button" onClick={() => setFilter(folderId)} style={{
-          width: "100%", display: "flex", alignItems: "center", gap: "0.75rem", textAlign: "left",
-          background: "var(--surface)", borderRadius: 12, border: "1px dashed var(--border)",
-          padding: "0.9rem 1rem", marginTop: "0.4rem", cursor: "pointer", fontFamily: "inherit",
-        }}>
-          <span style={{ fontSize: "1.5rem", lineHeight: 1 }} aria-hidden>📁</span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontWeight: 700, fontSize: "0.95rem", color: "var(--text)" }}>{folder?.name || NEW_FEATURES_NAME}</span>
-            <span style={{ display: "block", fontSize: "0.8rem", color: "var(--text-dim)" }}>
-              {folderCount} {folderCount === 1 ? "document" : "documents"} — what's new in the app
-            </span>
-          </span>
-          <span style={{ color: COLOUR, fontWeight: 700, fontSize: "1.1rem" }} aria-hidden>›</span>
-        </button>
+        <DocumentFolderRow name={folder?.name || NEW_FEATURES_NAME} count={folderCount} note="what's new in the app"
+          colour={COLOUR} onOpen={() => setFilter(folderId)} />
+      )}
+      {showArchivedRow && (
+        <DocumentFolderRow name={ARCHIVED_NAME} count={archivedCount} note={ARCHIVED_NOTE}
+          colour={COLOUR} onOpen={() => setFilter(ARCHIVED_FILTER)} />
+      )}
+
+      {notice && (
+        <div role="status" style={{
+          position: "fixed", bottom: "calc(90px + env(safe-area-inset-bottom, 0px))", left: "50%", transform: "translateX(-50%)",
+          width: "max-content", maxWidth: "calc(100vw - 2rem)", boxSizing: "border-box", textAlign: "center",
+          background: notice.error ? "#991b1b" : "#1f2937", color: "#fff", borderRadius: 10,
+          padding: "0.75rem 1.1rem", fontSize: "0.9rem", fontWeight: 600, lineHeight: 1.4,
+          zIndex: 400, boxShadow: "0 4px 16px rgba(0,0,0,0.25)",
+        }}>{notice.text}</div>
       )}
 
       <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title="Add Document">

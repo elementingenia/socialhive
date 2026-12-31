@@ -237,7 +237,8 @@ export async function POST(req) {
   return NextResponse.json(doc)
 }
 
-// PATCH — admin only. Toggle active, or edit title/description/categories.
+// PATCH — admin only. Toggle active, archive / move back (archived: true or
+// false), or edit title/description/categories.
 // Fields are whitelisted: file_url/file_name/uploaded_by etc. are never
 // writable through here. Categories go through document_category_links
 // (send category_ids: [] to clear them all).
@@ -265,6 +266,7 @@ export async function PATCH(req) {
     updates.description = d || null
   }
   if ('active' in updates) updates.active = !!updates.active
+  if ('archived' in body) updates.archived_at = body.archived ? new Date().toISOString() : null
 
   const touchesCategories = 'category_ids' in body || 'category_id' in body
   const categoryIds = touchesCategories ? readCategoryIds(body) : null

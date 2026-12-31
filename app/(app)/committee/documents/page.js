@@ -4,6 +4,8 @@ import { supabase } from "@/lib/supabase"
 import PinButton from "@/components/PinButton"
 import DocumentLinkButton from "@/components/DocumentLinkButton"
 import { usePins } from "@/lib/usePins"
+import DocumentFolderRow from "@/components/DocumentFolderRow"
+import { isArchived, ARCHIVED_NAME, ARCHIVED_NOTE } from "@/lib/newFeatures"
 
 const COLOUR = "var(--committee)"
 
@@ -63,6 +65,8 @@ export default function CommitteeDocumentsPage() {
   // My Stuff (migration 136): the 📌 Pin on each document.
   const { isPinned, toggle: togglePin } = usePins()
   const [search, setSearch] = useState("")
+  // Archived folder (migration 151). Admins archive on Info › Documents.
+  const [inArchive, setInArchive] = useState(false)
 
   useEffect(() => {
     (async () => {
@@ -79,33 +83,44 @@ export default function CommitteeDocumentsPage() {
         meetingDocIds = (links || []).map(l => l.document_id)
       }
 
-      let query = supabase
-        .from("documents")
-        .select("id, title, file_url, file_name, created_at, links:document_category_links(category:document_categories(name))")
-        .eq("active", true)
-        .order("created_at", { ascending: false })
+      const cols = "id, title, file_url, file_name, created_at, links:document_category_links(category:document_categories(name))"
+      const run = select => {
+        const query = supabase.from("documents").select(select)
+          .eq("active", true).order("created_at", { ascending: false })
+        return meetingDocIds.length
+          ? query.or(`source_committee_post_id.not.is.null,id.in.(${meetingDocIds.join(",")})`)
+          : query.not("source_committee_post_id", "is", null)
+      }
 
-      query = meetingDocIds.length
-        ? query.or(`source_committee_post_id.not.is.null,id.in.(${meetingDocIds.join(",")})`)
-        : query.not("source_committee_post_id", "is", null)
-
-      const { data, error } = await query
+      let { data, error } = await run(cols + ", archived_at")
+      if (error) ({ data, error } = await run(cols)) // before migration 151
       setDocs(error ? [] : (data || []))
     })()
   }, [])
 
   const filtered = useMemo(() => {
     if (!docs) return []
+    const q = search.trim().toLowerCase()
     return docs.filter(d => {
-      if (search.trim() && !d.title.toLowerCase().includes(search.trim().toLowerCase())) return false
-      return true
+      if (inArchive && !isArchived(d)) return false
+      // A search covers archived ones too (labelled); browsing doesn't.
+      return q ? d.title.toLowerCase().includes(q) : inArchive || !isArchived(d)
     })
-  }, [docs, search])
+  }, [docs, search, inArchive])
+  const archivedCount = (docs || []).filter(isArchived).length
+  const showArchivedRow = !inArchive && !search.trim() && archivedCount > 0
 
   return (
     <div style={{ padding: "1.25rem 1rem 6rem" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by document name…"
+        {inArchive && (
+          <button type="button" onClick={() => { setInArchive(false); setSearch("") }} style={{
+            alignSelf: "flex-start", padding: "0.5rem 0.9rem", borderRadius: 10, border: "1px solid var(--border)",
+            background: "var(--surface)", color: "var(--text)", fontWeight: 700, fontSize: "0.85rem",
+            cursor: "pointer", fontFamily: "inherit",
+          }}>‹ Back to all documents</button>
+        )}
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={inArchive ? "Search archived documents…" : "Search by document name…"}
           style={{
             padding: "0.6rem 0.8rem", borderRadius: 10, border: "1px solid var(--border)",
             fontSize: "0.9rem", fontFamily: "inherit", background: "var(--surface)", color: "var(--text)",
@@ -114,7 +129,7 @@ export default function CommitteeDocumentsPage() {
 
       {docs === null ? (
         <div style={{ color: "var(--text-dim)" }}>Loading…</div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && !showArchivedRow ? (
         <div style={{ textAlign: "center", padding: "2rem 1rem", color: "var(--text-dim)", fontSize: "0.9rem" }}>
           {docs.length === 0 ? "No Committee documents yet" : "No documents match your search"}
         </div>
@@ -133,7 +148,7 @@ export default function CommitteeDocumentsPage() {
               <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--text)" }}>{d.title}</span>
             </div>
             <div style={{ marginTop: 4, fontSize: "0.75rem", color: "var(--text-dim)" }}>
-              {categoryNames(d) ? `${categoryNames(d)} · ` : ""}{fmt(d.created_at)}
+              {categoryNames(d) ? `${categoryNames(d)} · ` : ""}{fmt(d.created_at)}{isArchived(d) && !inArchive ? ` · ${ARCHIVED_NAME}` : ""}
             </div>
           </a>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", flexShrink: 0 }}>
@@ -142,6 +157,10 @@ export default function CommitteeDocumentsPage() {
           </div>
           </div>
         ))
+      )}
+      {showArchivedRow && (
+        <DocumentFolderRow name={ARCHIVED_NAME} count={archivedCount} note={ARCHIVED_NOTE}
+          colour={COLOUR} onOpen={() => setInArchive(true)} />
       )}
     </div>
   )

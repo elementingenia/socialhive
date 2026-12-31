@@ -1278,6 +1278,14 @@ export default function AdminGuidePage() {
                 Committee → Documents lists anything that has Committee Meetings among its categories.
               </Step>
               <Step>
+                <strong>Archive</strong> (admin only, added 2026-12-31) moves a document into the{" "}
+                <strong>📁 Archived</strong> folder, here and in Committee → Documents. It leaves the everyday
+                lists, but residents can still open it, search for it, and use links and pins to it.{" "}
+                <strong>Move back</strong>, on the document inside the folder, returns it with its categories
+                unchanged. To take a document away from residents altogether, use <strong>Hidden</strong>{" "}
+                instead. The folder only shows when something is in it.
+              </Step>
+              <Step>
                 Every document has a <strong>🔗 Copy Link</strong> button (added 2026-12-31) for sending it to
                 residents. A link keeps working when you edit the title, description or categories. It stops
                 working if the document is <strong>Hidden</strong> or deleted, so a replacement you upload needs
