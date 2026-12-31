@@ -150,6 +150,7 @@ const RAW_SECTIONS = [
     subs: [
       { title: "Understanding booking status", id: "sub-bookings-status" },
       { title: "My Space Bookings — editing and cancelling", id: "sub-bookings-space" },
+      { title: "Reminders for events you're booked on", id: "sub-bookings-reminders" },
       { title: "Notices about an event you're booked on", id: "sub-bookings-notices" },
       { title: "Sending a notice to your attendees", id: "sub-bookings-notices-ec" },
     ],
@@ -2113,6 +2114,24 @@ export default function HelpGuidePage() {
                 saving — if it isn't free, you'll be asked to pick a different slot rather than
                 losing your existing booking.
               </InfoBox>
+            </Subsection>
+
+            <Subsection id="sub-bookings-reminders" title="Reminders for events you're booked on">
+              <Step>
+                You get a reminder early in the morning the day before an event you have a seat at, and
+                another on the morning of the event. You get them even if someone else booked your seat
+                and put your name on it.
+              </Step>
+              <Step>
+                The first time you open Element Happenings on the day, a box headed <strong>It's
+                today!</strong> shows the event, time and place. Tap <strong>I'll be there</strong> to
+                close it. This also marks the reminder as read under the bell.
+              </Step>
+              <Step>
+                If your plans have changed, tap <strong>I can't make it</strong>. This takes you to your
+                booking, where you tap <strong>Cancel Booking</strong> so someone else can have your
+                seat. If someone else booked your seat, it tells you who to let know.
+              </Step>
             </Subsection>
 
             <Subsection id="sub-bookings-notices" title="Notices about an event you're booked on">
