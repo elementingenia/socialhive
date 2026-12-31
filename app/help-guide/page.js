@@ -1801,6 +1801,12 @@ export default function HelpGuidePage() {
                 just that category. Tap a document to view or download it.
               </Step>
               <Step>
+                <strong>Sending someone a document:</strong> tap <strong>🔗 Copy Link</strong> on the document
+                (it changes to <strong>✓ Copied</strong>), then paste the link into a text, email or WhatsApp
+                message. When they tap it, Documents opens at that document with an outline around it. If they
+                aren&apos;t signed in, they sign in first and are taken straight to it.
+              </Step>
+              <Step>
                 <strong>New Features:</strong> when something new is added to the app, a short guide to it is
                 filed in the <strong>📁 New Features</strong> folder at the bottom of the list (or tap the{" "}
                 <strong>✨ New Features</strong> pill). You&apos;ll also get a notification — tap it to open that

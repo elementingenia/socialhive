@@ -39,7 +39,7 @@ const BTN_STYLE = (colour) => ({
 
 /** Plain clipboard copy, no native share sheet (Iain, 2026-09-14: "can this
  * not simply be a copy url to clipboard function?"). */
-export function CopyLinkButton({ url, colour = "var(--amber)" }) {
+export function CopyLinkButton({ url, colour = "var(--amber)", title = "Copy a link to this event", style }) {
   const [copied, setCopied] = useState(false)
   if (!url) return null
 
@@ -55,7 +55,7 @@ export function CopyLinkButton({ url, colour = "var(--amber)" }) {
   }
 
   return (
-    <button type="button" onClick={handleCopyLink} style={BTN_STYLE(colour)} title="Copy a link to this event">
+    <button type="button" onClick={handleCopyLink} style={{ ...BTN_STYLE(colour), ...style }} title={title}>
       {copied ? "✓ Copied" : "🔗 Copy Link"}
     </button>
   )

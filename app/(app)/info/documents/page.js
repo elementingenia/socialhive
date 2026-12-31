@@ -1,13 +1,15 @@
 "use client"
-import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import { useUser } from "@/lib/UserContext"
 import { useOwners } from "@/lib/useOwners"
 import PinButton from "@/components/PinButton"
+import DocumentLinkButton from "@/components/DocumentLinkButton"
 import { usePins } from "@/lib/usePins"
 import { Sheet, CategoryPicker, COLOUR, inputStyle, labelStyle, getToken } from "@/components/ResidentEditPanel"
 import { MAX_ATTACHMENT_BYTES, tooLargeMessage } from "@/lib/attachmentLimits"
+import { resolveLinkedDocument } from "@/lib/documentLink"
 import { NEW_FEATURES_KEY, NEW_FEATURES_NAME, visibleDocuments, orderPills, isInFolder } from "@/lib/newFeatures"
 
 const secondaryButtonStyle = {
@@ -49,18 +51,24 @@ function viewerHref(doc) {
   return `/documents/view?url=${encodeURIComponent(doc.file_url)}&name=${encodeURIComponent(name)}&color=${encodeURIComponent(COLOUR)}`
 }
 
-function DocumentCard({ doc, isAdmin, badge, onEdit, onToggleActive, onDelete, onOpen, pinned, onTogglePin }) {
+function DocumentCard({ doc, isAdmin, badge, onEdit, onToggleActive, onDelete, onOpen, pinned, onTogglePin, linked, cardRef }) {
   return (
-    <div style={{
+    <div ref={cardRef} style={{
       background: "var(--surface)", borderRadius: 12,
-      border: "1px solid var(--border)", padding: "0.9rem 1rem",
+      border: linked ? `3px solid ${COLOUR}` : "1px solid var(--border)", padding: "0.9rem 1rem",
       marginBottom: "0.6rem", boxShadow: "var(--shadow)",
     }}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem" }}>
+      {linked && (
+        <div style={{ fontSize: "0.85rem", fontWeight: 700, color: COLOUR, marginBottom: "0.35rem" }}>
+          This is the document you were sent
+        </div>
+      )}
+      {/* Wraps so the buttons drop below the title at large text sizes. */}
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "0.5rem" }}>
       <a href={opensInViewer(doc) ? viewerHref(doc) : doc.file_url}
         target={opensInViewer(doc) ? undefined : "_blank"} rel="noreferrer"
         onClick={opensInViewer(doc) ? (e => { e.preventDefault(); onOpen?.(viewerHref(doc)) }) : undefined}
-        style={{ display: "block", textDecoration: "none", flex: 1, minWidth: 0 }}>
+        style={{ display: "block", textDecoration: "none", flex: "1 1 9rem", minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.2rem", flexWrap: "wrap" }}>
           <FileTypeBadge fileName={doc.file_name} />
           <span style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text)" }}>{doc.title}</span>
@@ -83,7 +91,11 @@ function DocumentCard({ doc, isAdmin, badge, onEdit, onToggleActive, onDelete, o
           )}
         </div>
       </a>
-      {onTogglePin && <PinButton pinned={!!pinned} onToggle={onTogglePin} label={doc.title} />}
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", flexShrink: 0 }}>
+        {onTogglePin && <PinButton pinned={!!pinned} onToggle={onTogglePin} label={doc.title} />}
+        {/* No link for a hidden document: residents couldn't open it. */}
+        {doc.active && <DocumentLinkButton doc={doc} />}
+      </div>
       </div>
       {isAdmin && (
         <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginTop: "0.6rem", paddingTop: "0.6rem", borderTop: "1px solid var(--border)" }}>
@@ -393,6 +405,8 @@ function DocCategoryManager({ categories, setCategories, onSaved }) {
 //    across everything, folder included, narrowed by the active pill.
 //  - ?nf=YYYY-MM-DD (a new_features notification/push) opens that day's PDF
 //    in the in-app viewer; ?folder=new-features opens the folder.
+//  - ?doc=<id> (a document's own 🔗 Copy Link, lib/documentLink.js) scrolls to
+//    that document and outlines it.
 function DocumentsPageInner() {
   // My Stuff (migration 136): the 📌 Pin on each document.
   const { isPinned, toggle: togglePin } = usePins()
@@ -463,6 +477,28 @@ function DocumentsPageInner() {
     }
   }, [loading, folderId, nf, folderParam, documents, router])
 
+  // A document's own link (?doc=id): open the right pill, then bring the card
+  // into view once. Each link is handled once, so using the pills or search
+  // afterwards, or an admin saving an edit, never drags the page back.
+  const docParam = params.get("doc")
+  const [linked, setLinked] = useState(null) // null | { param, id } -- id null = not available
+  const linkedCard = useRef(null)
+  useEffect(() => {
+    if (loading || !docParam || linked?.param === docParam) return
+    const hit = resolveLinkedDocument({ docs: documents, docId: docParam, folderId })
+    if (hit) { setQuery(""); setFilter(hit.filter) }
+    setLinked({ param: docParam, id: hit?.id || null })
+  }, [loading, docParam, linked, documents, folderId])
+  const linkedId = docParam && linked?.param === docParam ? linked.id : null
+  const linkMissing = !!docParam && linked?.param === docParam && !linked.id
+  const scrolledTo = useRef(null)
+  useEffect(() => {
+    // isAdmin: a hidden document's card only appears once we know they're an admin.
+    if (!linkedId || scrolledTo.current === linkedId || !linkedCard.current) return
+    scrolledTo.current = linkedId
+    linkedCard.current.scrollIntoView({ block: "center" })
+  }, [linkedId, isAdmin])
+
   async function toggleActive(doc) {
     const token = await getToken()
     await fetch("/api/info/documents", {
@@ -503,6 +539,14 @@ function DocumentsPageInner() {
 
   return (
     <div style={{ padding: "1.25rem 1rem 6rem" }}>
+      {linkMissing && (
+        <div role="status" style={{
+          background: "#fef3c7", border: "1px solid #d97706", borderRadius: 10, padding: "0.75rem 1rem",
+          marginBottom: "0.75rem", fontSize: "0.9rem", color: "#92400e", lineHeight: 1.45,
+        }}>
+          The document you were sent is no longer available. It may have been replaced with a newer one, so have a look below.
+        </div>
+      )}
       <div style={{ position: "relative", marginBottom: "0.75rem" }}>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)}
           placeholder="Search documents" aria-label="Search documents"
@@ -548,6 +592,7 @@ function DocumentsPageInner() {
         filtered.map(doc => (
           <DocumentCard key={doc.id} doc={doc} isAdmin={isAdmin} onOpen={href => router.push(href)}
             pinned={isPinned("document", doc.id)} onTogglePin={() => togglePin("document", doc.id)}
+            linked={doc.id === linkedId} cardRef={doc.id === linkedId ? linkedCard : undefined}
             badge={isAdmin && !doc.active ? "Hidden" : null}
             onEdit={() => { setEditingDoc(doc); setSheet("edit") }}
             onToggleActive={() => toggleActive(doc)}
