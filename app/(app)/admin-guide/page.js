@@ -1666,6 +1666,11 @@ export default function AdminGuidePage() {
                 Nothing is announced when something is listed. Residents who tap <strong>+ Join</strong> on the Swap &amp; Sell page get a
                 notification for each new listing (never for their own). New-listing alerts are only sent while it&apos;s live.
               </Step>
+              <Step>
+                Any resident can tap <strong>🔗 Copy Link</strong> on a listing to post it in a chat group outside the app. Opening it
+                needs a resident login, so people without one can&apos;t see the item or the seller. Once the listing is sold, hidden or
+                comes down, the link says it&apos;s no longer available.
+              </Step>
             </Subsection>
             <Subsection id="sub-swap-cap" title="The listing cap">
               <Step>

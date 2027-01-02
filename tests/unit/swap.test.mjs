@@ -5,8 +5,9 @@ import {
   expiryReminderDue, isConversationClosed, canStartConversation, canReadConversation, otherPartyId,
   isUnreadFor, priceLabel, statusLabel, contactButtonLabel, validateListing, validateMessage,
   needsPrivacyAck, swapName, filterListings, expiryFrom, daysListedLabel, goneAnswerLabel, needsStillAvailableCheck, STATUS_BUTTONS, goneNotification, sydneyShortDate, expiringNotification,
-  newListingMessage, CATEGORIES, EXPIRY_DAYS, MAX_TITLE, MAX_MESSAGE,
+  newListingMessage, listingLinkPath, buildListingUrl, CATEGORIES, EXPIRY_DAYS, MAX_TITLE, MAX_MESSAGE,
 } from '../../lib/swap.js'
+import { safeNextPath, loginHref } from '../../lib/safeNext.js'
 
 let pass = 0, fail = 0
 const ok = (cond, msg) => { cond ? pass++ : (fail++, console.log('  ✗', msg)) }
@@ -194,6 +195,22 @@ ok(CATEGORIES.slice(0, -1).every((c, i, a) => i === 0 || a[i - 1].localeCompare(
   ok(!needsStillAvailableCheck({ status: 'available', hidden_at: at(-1), expires_at: at(1) }, now), 'never asks when hidden')
   ok(goneAnswerLabel('sale') === "No, it's sold" && goneAnswerLabel('free') === "No, it's been given away" && goneAnswerLabel('wanted') === 'No, I found one', 'no-answer wording')
   ok(STATUS_BUTTONS.join() === 'available,reserved,gone', 'status buttons order')
+}
+
+// Copy Link (Iain 2027-01-02)
+{
+  const live = { id: 'abc-1', status: 'available', expires_at: iso(5 * DAY) }
+  const path = '/swap?listing=abc-1'
+  ok(listingLinkPath('abc-1') === path && listingLinkPath(null) === null, 'listing link path')
+  globalThis.window = { location: { origin: 'https://www.elementhappenings.com.au' } }
+  ok(buildListingUrl(live, now) === `https://www.elementhappenings.com.au${path}`, 'full address uses the site it was copied from')
+  delete globalThis.window
+  ok(buildListingUrl({ ...live, status: 'reserved' }, now) === path, 'reserved can still be shared')
+  ok(buildListingUrl({ ...live, status: 'gone' }, now) === null, 'no link once sold')
+  ok(buildListingUrl({ ...live, hidden_at: iso(0) }, now) === null, 'no link when hidden')
+  ok(buildListingUrl({ ...live, expires_at: iso(-DAY) }, now) === null, 'no link once expired')
+  ok(buildListingUrl(null, now) === null, 'no listing, no link')
+  ok(safeNextPath(path) === path && new URLSearchParams(loginHref(path).split('?')[1]).get('next') === path, 'link survives sign-in')
 }
 
 console.log(`swap: ${pass} passed, ${fail} failed`)

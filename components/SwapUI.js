@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation"
 import { authedFetch } from "@/lib/getAuthToken"
 import { resizeForUpload } from "@/lib/clientImageResize"
 import { Sheet } from "@/components/Sheet"
+import { CopyLinkButton } from "@/components/EventShareActions"
 import {
   TYPES, TYPE_LABELS, CATEGORIES, CONDITIONS, CONDITION_LABELS, MAX_PHOTOS, MAX_TITLE,
   MAX_DESCRIPTION, MAX_MESSAGE, NOT_ALLOWED_TEXT, PRIVACY_NOTE, priceLabel, statusLabel,
-  contactButtonLabel, daysListedLabel, STATUS_BUTTONS,
+  contactButtonLabel, daysListedLabel, STATUS_BUTTONS, buildListingUrl,
 } from "@/lib/swap"
 
 export const SWAP = "var(--swap)"
@@ -62,6 +63,18 @@ export function StatusButtons({ listing, busy, onPick }) {
         )
       })}
     </div>
+  )
+}
+
+/**
+ * 🔗 Copy Link for a listing (Iain, 2027-01-02), to post in a chat group. The
+ * app's own Copy Link, sized like the buttons around it. Shows nothing once
+ * the listing is Sold, hidden or expired (buildListingUrl).
+ */
+export function ListingLinkButton({ listing }) {
+  return (
+    <CopyLinkButton url={buildListingUrl(listing)} colour={SWAP} title={`Copy a link to ${listing.title}`}
+      style={{ justifyContent: "center", minWidth: "7.5rem", fontSize: "0.88rem", padding: "0.55rem 1rem", borderRadius: 10, background: "var(--surface)" }} />
   )
 }
 
@@ -237,6 +250,7 @@ export function ListingSheet({ listing: initialListing, me, onClose, onChanged }
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 6 }}>
           <span style={{ fontWeight: 800, fontSize: "1.25rem", color: SWAP }}>{priceLabel(listing)}</span>
           <StatusPill type={listing.type} status={listing.status} />
+          <span style={{ marginLeft: "auto" }}><ListingLinkButton listing={listing} /></span>
         </div>
         <div style={{ fontSize: "0.85rem", color: "var(--text-dim)", marginBottom: "0.75rem" }}>
           {listing.category}{listing.condition ? ` · ${CONDITION_LABELS[listing.condition]}` : ""} · {listing.seller_name} · {daysListedLabel(listing.created_at)}

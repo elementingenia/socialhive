@@ -190,6 +190,7 @@ const RAW_SECTIONS = [
     id: "swap", num: 14, title: "Swap & Sell",
     subs: [
       { title: "Browsing and joining",               id: "sub-swap-browse" },
+      { title: "Sharing a listing in a chat group",  id: "sub-swap-link" },
       { title: "Listing something",                  id: "sub-swap-list" },
       { title: "Messaging about a listing",          id: "sub-swap-messages" },
       { title: "My Listings — editing, Reserved, Sold and keeping it listed", id: "sub-swap-mine" },
@@ -2483,6 +2484,20 @@ export default function HelpGuidePage() {
                 new listings, tap <strong>+ Join</strong>. Tap <strong>✓ Joined</strong> to stop.
               </Step>
               <Step>Tap any listing to see its photos, description and who listed it.</Step>
+            </Subsection>
+            <Subsection id="sub-swap-link" title="Sharing a listing in a chat group">
+              <Step>
+                Open the listing and tap <strong>🔗 Copy Link</strong>. It changes to <strong>✓ Copied</strong>. Then go to your
+                chat group, press and hold in the message box, and choose Paste. Your own listings also have
+                <strong> Copy Link</strong> in <strong>My Listings</strong>.
+              </Step>
+              <Step>
+                Anyone who taps the link goes straight to that listing. They need to be a resident with an Element Happenings login,
+                and may be asked to sign in first. The link doesn&apos;t say what the item is, so add a few words of your own.
+              </Step>
+              <Step>
+                Once the listing is sold, given away or comes down, the link says it&apos;s no longer available.
+              </Step>
             </Subsection>
             <Subsection id="sub-swap-list" title="Listing something">
               <Step>
