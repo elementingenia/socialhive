@@ -53,11 +53,10 @@ async function peopleFor(requests, offers) {
 }
 
 export async function GET(req) {
-  const v = await transportViewer(req)
+  const [v, mode] = await Promise.all([transportViewer(req), loadTransportMode()])
   if (v.error) return json({ error: v.error }, v.status)
   const { me } = v
   const isAdmin = !!me.is_admin
-  const mode = await loadTransportMode()
   const canUse = canUseTransport(mode, { isAdmin })
   const params = new URL(req.url).searchParams
   const view = params.get("view") || "open"
@@ -67,13 +66,19 @@ export async function GET(req) {
 
   // Housekeeping is cheap; running it on page loads keeps the automatic
   // "send to everyone" close to on time (crons on this plan run daily).
-  await sweepTransport().catch(() => {})
+  const sweep = sweepTransport({ mode }).catch(() => {})
 
+  // Home waits on this one, so the count runs alongside the housekeeping. It
+  // skips trips whose pickup has passed, so it doesn't need them closed first.
   if (view === "summary") {
-    const { data } = await supa.from("transport_requests").select("id, trip_date, pickup_time, status").eq("status", "open")
+    const [{ data }] = await Promise.all([
+      supa.from("transport_requests").select("id, trip_date, pickup_time, status").eq("status", "open"),
+      sweep,
+    ])
     const openCount = (data || []).filter(r => !hasPickupPassed(r)).length
     return json({ mode, canUse, openCount })
   }
+  await sweep
 
   if (view === "calendar") {
     const list = await calendarTrips(me, { from: params.get("from"), to: params.get("to") })
