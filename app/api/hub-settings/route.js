@@ -1,6 +1,7 @@
 import { supabaseAdmin as supa } from "@/lib/supabaseAdmin"
 import { requireAdminOrAreaOwner } from "@/lib/areaAuth"
 import { isHappeningsNewsLive } from "@/lib/happeningsNewsTier"
+import { TRANSPORT_HUB_TYPE, normaliseMode } from "@/lib/transport"
 import { isSwapLive, isValidListingCap, DEFAULT_LISTING_CAP } from "@/lib/swap"
 export const dynamic = "force-dynamic"
 
@@ -23,9 +24,17 @@ const HUB_TYPE_TO_OWNER_KEY = {
 export async function GET() {
   // Try with sub_messages (migration 016). Fall back to welcome_text only (015).
   // Return empty object if table doesn't exist yet.
-  const { data, error } = await supa
-    .from("hub_settings")
-    .select("hub_type, welcome_text, sub_messages, loan_cap, enabled, production_enabled, happenings_news_archive_days")
+  // The three single-column reads are separate so the main select never
+  // depends on a newer column (if its migration hasn't run, only that value
+  // falls back). They run together because every Home load waits on this.
+  const one = (hubType, col) => supa.from("hub_settings").select(col).eq("hub_type", hubType).maybeSingle()
+  const [{ data, error }, { data: wd }, { data: sw }, { data: tr }] = await Promise.all([
+    supa.from("hub_settings")
+      .select("hub_type, welcome_text, sub_messages, loan_cap, enabled, production_enabled, happenings_news_archive_days"),
+    one("weekly_digest", "digest_audience"),
+    one("swap", "swap_listing_cap"),
+    one(TRANSPORT_HUB_TYPE, "transport_mode"),
+  ])
 
   if (error) {
     // Column or table missing — try without sub_messages
@@ -68,20 +77,17 @@ export async function GET() {
       out[row.hub_type].archive_days = row.happenings_news_archive_days || 90
     }
   }
-  // Weekly Digest audience (migration 119) -- read separately so the main
-  // select above never depends on this column: if 119 hasn't run, every
-  // other hub's settings still load and the audience just reads 'admins'.
+  // Weekly Digest audience (migration 119).
   if (out.weekly_digest) {
-    const { data: wd } = await supa.from("hub_settings")
-      .select("digest_audience").eq("hub_type", "weekly_digest").maybeSingle()
     out.weekly_digest.audience = wd?.digest_audience === "community" ? "community" : "admins"
   }
-  // Swap & Sell listing cap (migration 129) -- read separately for the same
-  // reason as the digest audience: if 129 hasn't run, nothing else breaks.
+  // Swap & Sell listing cap (migration 129).
   if (out.swap) {
-    const { data: sw } = await supa.from("hub_settings")
-      .select("swap_listing_cap").eq("hub_type", "swap").maybeSingle()
     out.swap.listing_cap = isValidListingCap(sw?.swap_listing_cap) ? Number(sw.swap_listing_cap) : DEFAULT_LISTING_CAP
+  }
+  // Transport Needs switch (migration 150): Home needs it before it draws.
+  if (out[TRANSPORT_HUB_TYPE]) {
+    out[TRANSPORT_HUB_TYPE].mode = normaliseMode(tr?.transport_mode)
   }
   return Response.json(out)
 }

@@ -11,6 +11,7 @@ import HeartButton from "@/components/HeartButton"
 import { BAR_ENABLED, SPACE_BOOKINGS_ENABLED } from "@/lib/features"
 import { isHtmlContent } from "@/lib/richText"
 import { pickHomeVote } from "@/lib/voting"
+import { canUseTransport } from "@/lib/transport"
 
 // Home hub grid — kept to at most TWO rows (Iain: mobile vertical space is
 // premium). Row 1 = three tiles (span 2 of a 6-col grid), row 2 = three tiles.
@@ -272,19 +273,14 @@ function SpecialEventsTile({ enabled }) {
 // Transport Needs (migration 150, Iain 2026-12-10). Same full-width pill
 // as the tiles above. Renders nothing unless the switch lets this resident
 // use it (Off / Admins / Everyone, Admin › Occasional Activities).
-function TransportTile() {
+// Whether it shows comes with the page's own settings (BUG-117): it used to
+// ask the server itself after the page was up, so it popped in late. Only
+// the count underneath may still be loading. info: undefined = loading.
+function TransportTile({ enabled, info }) {
   const router = useRouter()
-  const [info, setInfo] = useState(null)
 
-  useEffect(() => {
-    let cancelled = false
-    authedFetch("/api/transport?view=summary").then(r => r.ok ? r.json() : null)
-      .then(d => { if (!cancelled) setInfo(d) }).catch(() => {})
-    return () => { cancelled = true }
-  }, [])
-
-  if (!info?.canUse) return null
-  const n = info.openCount || 0
+  if (!enabled || info?.canUse === false) return null
+  const n = info?.openCount || 0
   return (
     <div onClick={() => router.push("/transport")} style={{
       background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "14px",
@@ -296,7 +292,7 @@ function TransportTile() {
         <div>
           <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>Transport Needs</div>
           <div style={{ fontSize: "0.75rem", color: "var(--text-dim)" }}>
-            {n === 0 ? "Need a lift? Ask here" : n === 1 ? "1 neighbour needs a lift" : `${n} neighbours need a lift`}
+            {info === undefined ? "Loading…" : n === 0 ? "Need a lift? Ask here" : n === 1 ? "1 neighbour needs a lift" : `${n} neighbours need a lift`}
           </div>
         </div>
       </div>
@@ -538,6 +534,7 @@ export default function HomePage() {
   const [loading,  setLoading]  = useState(true)
   const [hubs,     setHubs]     = useState({})
   const [newsPost, setNewsPost] = useState(null)
+  const [transportInfo, setTransportInfo] = useState(undefined)
 
   // Everything that decides the page's LAYOUT loads before anything shows
   // (2026-10-07, Iain): tiles used to appear first and Happenings News
@@ -551,6 +548,10 @@ export default function HomePage() {
     const settingsP = fetch("/api/hub-settings").then(r => r.json())
     const newsP = authedFetch("/api/happenings-news?limit=1")
       .then(r => r.json()).catch(() => ({}))
+    // Started with the rest but not waited for: it only fills in the count
+    // on the Transport Needs tile, never whether the tile is there.
+    authedFetch("/api/transport?view=summary").then(r => r.ok ? r.json() : null)
+      .catch(() => null).then(d => { if (!cancelled) setTransportInfo(d) })
     Promise.all([settingsP, newsP])
       .then(([d, news]) => {
         if (cancelled) return
@@ -612,7 +613,7 @@ export default function HomePage() {
           <SpecialEventsTile enabled={!!hubs?.special?.enabled} />
           <CommitteeTile enabled={!!hubs?.committee?.enabled} />
           <SurveysTile enabled={!!hubs?.surveys?.enabled} />
-          <TransportTile />
+          <TransportTile enabled={canUseTransport(hubs?.transport?.mode, { isAdmin: !!member?.is_admin })} info={transportInfo} />
 
           {/* Sub notices */}
           {subTexts.map((t, i) => <SubNoticeCard key={i} text={t} />)}
