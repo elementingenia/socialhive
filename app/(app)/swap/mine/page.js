@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { authedFetch } from "@/lib/getAuthToken"
-import { ListingCard, ListingForm, StatusButtons, primaryButton, SWAP } from "@/components/SwapUI"
+import { ListingCard, ListingForm, ListingLinkButton, StatusButtons, primaryButton, SWAP } from "@/components/SwapUI"
 import {
   isListingActive, isExpired, capReached, sydneyShortDate, needsStillAvailableCheck, goneAnswerLabel,
 } from "@/lib/swap"
@@ -120,6 +120,7 @@ export default function SwapMinePage() {
                       padding: "0.55rem 1rem", borderRadius: 10, border: `1px solid ${SWAP}`, background: "var(--surface)",
                       color: SWAP, fontWeight: 700, fontFamily: "inherit", fontSize: "0.88rem", cursor: "pointer",
                     }}>Edit listing</button>
+                    <ListingLinkButton listing={l} />
                     {l.enquiry_count > 0 && (
                       <button type="button" onClick={() => router.push("/swap/messages")} style={{
                         padding: "0.55rem 1rem", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)",

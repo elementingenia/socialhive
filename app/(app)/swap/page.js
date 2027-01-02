@@ -1,5 +1,5 @@
 "use client"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { authedFetch } from "@/lib/getAuthToken"
 import { useUser } from "@/lib/UserContext"
@@ -34,11 +34,21 @@ export default function SwapBrowsePage() {
   }, [])
   useEffect(() => { load() }, [load])
 
-  // ?listing=<id> opens that listing (e.g. from a shared link).
+  // ?listing=<id> (a listing's own 🔗 Copy Link, lib/swap.js) opens that
+  // listing. Handled once, on the first good load: every save reloads the list,
+  // and re-running this would reopen a sheet just closed, or shut the one the
+  // seller has just marked Sold. Sold, expired, hidden or deleted = not in the
+  // list, so say so rather than show a bare page.
+  const [linkMissing, setLinkMissing] = useState(false)
+  const linkHandled = useRef(false)
   useEffect(() => {
-    if (!data?.listings) return
+    if (!data?.me || linkHandled.current) return
+    linkHandled.current = true
     const id = new URLSearchParams(window.location.search).get("listing")
-    if (id) setOpen(data.listings.find(l => l.id === id) || null)
+    if (!id) return
+    const hit = data.listings.find(l => l.id === id)
+    if (hit) setOpen(hit)
+    else setLinkMissing(true)
   }, [data])
 
   const shown = useMemo(() => filterListings(data?.listings, { type, category, query }), [data, type, category, query])
@@ -47,6 +57,11 @@ export default function SwapBrowsePage() {
 
   return (
     <div style={{ padding: "1rem 1rem 6rem", maxWidth: 680, margin: "0 auto" }}>
+      {linkMissing && (
+        <div role="status" style={{ border: `2px solid ${SWAP}`, background: "var(--surface)", borderRadius: 10, padding: "0.75rem 0.9rem", fontSize: "0.92rem", lineHeight: 1.45, marginBottom: "0.9rem" }}>
+          <strong>The listing you were sent is no longer available.</strong> It may have been sold, given away or taken down. Here&apos;s what&apos;s listed now.
+        </div>
+      )}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
         <FollowHubButton hubType="swap" colour={SWAP} label="Join" />
         {isAdmin && <ManageLink href="/swap/manage" label="Manage" colour={SWAP} />}
