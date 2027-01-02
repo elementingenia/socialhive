@@ -1668,7 +1668,9 @@ export default function AdminGuidePage() {
               </Step>
               <Step>
                 Any resident can tap <strong>🔗 Copy Link</strong> on a listing to post it in a chat group outside the app. Opening it
-                needs a resident login, so people without one can&apos;t see the item or the seller. Once the listing is sold, hidden or
+                needs a resident login. The link&apos;s preview in the chat shows the title, price and photo to everyone there, never the seller. Document
+                links show the document&apos;s title, and event links the title, date, place and picture. A chat keeps the preview it first
+                made, so later changes don&apos;t show on links already sent. Once the listing is sold, hidden or
                 comes down, the link says it&apos;s no longer available.
               </Step>
             </Subsection>
