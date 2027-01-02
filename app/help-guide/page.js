@@ -2493,7 +2493,8 @@ export default function HelpGuidePage() {
               </Step>
               <Step>
                 Anyone who taps the link goes straight to that listing. They need to be a resident with an Element Happenings login,
-                and may be asked to sign in first. The link doesn&apos;t say what the item is, so add a few words of your own.
+                and may be asked to sign in first. In the chat, the link shows the item&apos;s title, price and photo, but not who listed it.
+                Everyone in the chat can see that, so keep addresses out of your title.
               </Step>
               <Step>
                 Once the listing is sold, given away or comes down, the link says it&apos;s no longer available.
